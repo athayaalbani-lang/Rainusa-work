@@ -1,0 +1,28 @@
+# Rainusa Studio Dokumen
+
+Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, dan surat umum. Aplikasi berjalan secara lokal. Buka `Rainusa-Studio-Dokumen.exe` untuk memulai.
+
+1. Isi identitas perusahaan di **Pengaturan**, lalu klik **Simpan profil**.
+2. Pilih template, isi dokumen, dan periksa pratinjau. Aplikasi menyimpan draf otomatis.
+3. Klik **Word** untuk DOCX atau **Simpan PDF** untuk PDF A4. Pilih nama dan folder tujuan di dialog Windows.
+4. Gunakan **Ekspor cadangan** dan **Impor cadangan** untuk memindahkan dokumen antarperangkat atau dari versi awal berbasis browser. Impor menambahkan salinan dokumen dan mengisi profil bila masih memakai pengaturan bawaan.
+
+## Pengembangan
+
+Jalankan perintah ini di Windows dengan Node.js 22.12 atau lebih baru.
+
+```powershell
+npm ci
+npm start
+npm run build:win
+```
+
+Hasil build portabel 64-bit berada di `dist/Rainusa-Studio-Dokumen.exe`. Build saat ini tanpa tanda tangan digital.
+
+## Menyesuaikan format resmi
+
+- `renderer/templates.js` menentukan jenis dokumen, daftar isian, dan struktur konten untuk semua keluaran.
+- Fungsi `preview` di `renderer/app.js` serta aturan `.paper` dan `@media print` di `renderer/style.css` mengatur tampilan pratinjau dan PDF.
+- Fungsi `buildWord` di `renderer/word.js` mengatur dokumen Word. Periksa kop, margin, tabel, dan tanda tangan pada kedua jenis file setelah templat resmi diterapkan.
+
+Profil dan draf disimpan di data aplikasi Windows untuk akun yang sedang aktif. Cadangan JSON dapat berisi data internal perusahaan. Simpan cadangan di lokasi yang sesuai.

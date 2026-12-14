@@ -1,0 +1,27 @@
+{
+  "name": "rainusa-studio-dokumen",
+  "productName": "Rainusa Studio Dokumen",
+  "version": "1.0.0",
+  "description": "Aplikasi dokumen lokal PT Rainusa",
+  "author": "Rainusa Studio Dokumen",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {"start": "electron .", "build:win": "electron-builder --win portable --x64"},
+  "build": {
+    "appId": "id.rainusa.studio.dokumen",
+    "artifactName": "Rainusa-Studio-Dokumen.exe",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

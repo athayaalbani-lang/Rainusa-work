@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Rainusa · Studio Dokumen</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="templates.js"></script>
+  <script defer src="word.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark" aria-hidden="true">R</div><div><strong>RAINUSA</strong><span>Studio Dokumen</span></div></div>
+      <nav aria-label="Navigasi utama" id="nav"></nav>
+      <div class="local"><span></span> Mode lokal <small>Data tersimpan di perangkat ini</small></div>
+    </aside>
+    <div class="main">
+      <header class="topbar"><div id="breadcrumb"></div><div class="top-end"><span id="save-state" role="status"></span><div class="avatar" title="PT Rainusa">R</div></div></header>
+      <main id="view"></main>
+    </div>
+  </div>
+  <div id="print-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
+  <dialog id="confirm"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-description"></p><div class="row"><button value="cancel" class="btn" autofocus>Batal</button><button value="confirm" class="btn danger">Hapus</button></div></form></dialog>
+  <noscript>Aktifkan JavaScript di browser untuk menggunakan Studio Dokumen.</noscript>
+</body>
+</html>
