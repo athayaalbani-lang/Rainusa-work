@@ -12,6 +12,9 @@ const assetTypes = new Map([
   ['/app.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
   ['/word.js', 'text/javascript'],
+  ['/assets/rainusa-logo.png', 'image/png'],
+  ['/assets/rainusa-symbol.png', 'image/png'],
+  ['/assets/overpass-latin.woff2', 'font/woff2'],
 ]);
 const exportsByType = {
   docx: 'Dokumen Microsoft Word',
@@ -30,8 +33,8 @@ async function serveRenderer(request) {
   if (url.host !== 'studio' || !type) return new Response(null, { status: 404 });
   const body = await readFile(path.join(__dirname, 'renderer', url.pathname.slice(1)));
   return new Response(body, { headers: {
-    'Content-Type': `${type}; charset=utf-8`,
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'",
+    'Content-Type': type.startsWith('text/') ? `${type}; charset=utf-8` : type,
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'",
   } });
 }
 
@@ -70,7 +73,8 @@ else {
     Menu.setApplicationMenu(null);
     window = new BrowserWindow({
       title: 'Rainusa Studio Dokumen', width: 1330, height: 870,
-      minWidth: 690, minHeight: 510, backgroundColor: '#f5f7f7', show: false,
+      minWidth: 690, minHeight: 510, backgroundColor: '#f7f5f2', show: false,
+      icon: path.join(__dirname, 'renderer', 'assets', 'rainusa.ico'),
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

@@ -26,3 +26,7 @@ Hasil build portabel 64-bit berada di `dist/Rainusa-Studio-Dokumen.exe`. Build s
 - Fungsi `buildWord` di `renderer/word.js` mengatur dokumen Word. Periksa kop, margin, tabel, dan tanda tangan pada kedua jenis file setelah templat resmi diterapkan.
 
 Profil dan draf disimpan di data aplikasi Windows untuk akun yang sedang aktif. Cadangan JSON dapat berisi data internal perusahaan. Simpan cadangan di lokasi yang sesuai.
+
+## Identitas visual
+
+Logo dan ikon Rainusa berasal dari header, footer, dan favicon [situs resmi PT Rainusa Indonesia](https://rainusa.co.id/). Logo, ikon, dan font Overpass disertakan secara lokal agar aplikasi tetap berjalan offline. Lisensi font tersedia di `renderer/assets/Overpass-OFL.txt`.

@@ -2,7 +2,7 @@
 
 // Atur nama, kode, kolom formulir, dan urutan bagian dokumen di sini.
 const templates = {
-  invoice: { name: 'Invoice', title: 'INVOICE', code: 'INV', icon: 'receipt', color: 'green', description: 'Tagihan barang atau jasa dengan rincian biaya dan jatuh tempo.', items: true, fields: ['due', 'reference', 'payment'], recipient: 'Ditagihkan kepada' },
+  invoice: { name: 'Invoice', title: 'INVOICE', code: 'INV', icon: 'receipt', color: 'amber', description: 'Tagihan barang atau jasa dengan rincian biaya dan jatuh tempo.', items: true, fields: ['due', 'reference', 'payment'], recipient: 'Ditagihkan kepada' },
   quote: { name: 'Surat Penawaran', title: 'SURAT PENAWARAN', code: 'SPH', icon: 'mail', color: 'blue', description: 'Penawaran harga dengan daftar barang atau jasa dan masa berlaku.', items: true, fields: ['due', 'subject', 'opening', 'closing'], recipient: 'Ditujukan kepada' },
   delivery: { name: 'Surat Jalan', title: 'SURAT JALAN', code: 'SJ', icon: 'truck', color: 'orange', description: 'Daftar barang yang dikirim beserta tujuan dan tanda terima.', items: true, quantityOnly: true, fields: ['reference', 'courier'], recipient: 'Dikirim kepada' },
   letter: { name: 'Surat Umum', title: 'SURAT', code: 'SU', icon: 'file', color: 'purple', description: 'Surat resmi untuk korespondensi dengan isi yang dapat diedit.', items: false, fields: ['subject', 'opening', 'closing'], recipient: 'Ditujukan kepada' },

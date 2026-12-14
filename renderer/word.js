@@ -56,7 +56,7 @@ function wordZip(files) {
 
 const xml = value => String(value ?? '').replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 
-function wordParagraph(value, { bold = false, size = 21, color = '1C2F29', after = 95, before = 0, keepNext = false } = {}) {
+function wordParagraph(value, { bold = false, size = 21, color = '2D2620', after = 95, before = 0, keepNext = false } = {}) {
   const lines = String(value ?? '').split(/\r\n|\r|\n/).map(line => `<w:t xml:space="preserve">${xml(line)}</w:t>`).join('<w:br/>');
   return `<w:p><w:pPr>${keepNext ? '<w:keepNext/>' : ''}<w:spacing w:before="${before}" w:after="${after}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/></w:rPr>${lines}</w:r></w:p>`;
 }
@@ -64,16 +64,16 @@ function wordParagraph(value, { bold = false, size = 21, color = '1C2F29', after
 function wordTable(headers, rows) {
   if (!headers.length) return '';
   const widths = headers.length === 5 ? [630, 3500, 1350, 1600, 1560] : [630, 5100, 1410, 1500];
-  const body = [headers, ...rows].map((row, i) => `<w:tr><w:trPr><w:cantSplit/>${i === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${row.map((value, col) => `<w:tc><w:tcPr><w:tcW w:w="${widths[col]}" w:type="dxa"/>${i === 0 ? '<w:shd w:fill="E7F2EE"/>' : ''}</w:tcPr>${wordParagraph(value, { bold: i === 0, size: 19, after: 50 })}</w:tc>`).join('')}</w:tr>`).join('');
-  return `<w:tbl><w:tblPr><w:tblW w:w="8640" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="5" w:color="DFE8E5"/><w:insideH w:val="single" w:sz="5" w:color="DFE8E5"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map(width => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>${body}</w:tbl>`;
+  const body = [headers, ...rows].map((row, i) => `<w:tr><w:trPr><w:cantSplit/>${i === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${row.map((value, col) => `<w:tc><w:tcPr><w:tcW w:w="${widths[col]}" w:type="dxa"/>${i === 0 ? '<w:shd w:fill="FFF0E2"/>' : ''}</w:tcPr>${wordParagraph(value, { bold: i === 0, size: 19, after: 50 })}</w:tc>`).join('')}</w:tr>`).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="8640" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="5" w:color="E8DED4"/><w:insideH w:val="single" w:sz="5" w:color="E8DED4"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${widths.map(width => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>${body}</w:tbl>`;
 }
 
 function buildWord(content) {
   const p = wordParagraph;
   const body = [
-    p(content.company, { bold: true, size: 30, color: '164C3B', keepNext: true }),
+    p(content.company, { bold: true, size: 30, color: '763100', keepNext: true }),
     content.contact ? p(content.contact, { size: 18 }) : '',
-    p(content.title, { size: 36, before: 170, bold: true, color: '164C3B', keepNext: true }),
+    p(content.title, { size: 36, before: 170, bold: true, color: '763100', keepNext: true }),
     p(content.number || '—', { after: 160 }),
     p(content.recipientLabel, { size: 19, bold: true, keepNext: true }),
     p([content.recipient, content.recipientDetails].filter(Boolean).join('\n')),
