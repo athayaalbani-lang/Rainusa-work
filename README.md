@@ -3,7 +3,7 @@
 Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, dan surat umum. Aplikasi berjalan secara lokal. Buka `Rainusa-Studio-Dokumen.exe` untuk memulai.
 
 1. Layar pembuka beralih otomatis ke beranda. Klik **Lewati** untuk langsung masuk. Klik tombol pengaturan di kanan atas, isi identitas perusahaan, lalu klik **Simpan profil**.
-2. Pilih template, isi dokumen, dan periksa pratinjau. Aplikasi menyimpan draf otomatis.
+2. Pilih jenis dokumen di halaman **Template**. Klik **Lihat contoh** untuk memperbesar lembar contoh. Tekan **Esc** untuk kembali. Klik tombol oranye untuk membuat draf kosong dari template yang dipilih. Aplikasi menyimpan isian secara otomatis.
 3. Klik **Word** untuk DOCX atau **Simpan PDF** untuk PDF A4. Pilih nama dan folder tujuan di dialog Windows.
 4. Gunakan **Ekspor cadangan** dan **Impor cadangan** untuk memindahkan dokumen antarperangkat atau dari versi awal berbasis browser. Impor menambahkan salinan dokumen dan mengisi profil bila masih memakai pengaturan bawaan.
 

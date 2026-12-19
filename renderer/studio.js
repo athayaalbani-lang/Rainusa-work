@@ -1,5 +1,90 @@
 'use strict';
 
+let selectedTemplate = 'invoice';
+
+function templateExample(type) {
+  const date = today();
+  const [year, month] = date.split('-');
+  const closing = 'Terima kasih atas perhatian dan kerja sama Bapak dan Ibu.';
+  const example = {
+    type, date,
+    number: `${templates[type].code}/${year}/${month}/001`,
+    client: 'PT Contoh Nusantara',
+    address: 'Jl. Melati No. 12, Batam',
+    signature: 'Tim Rainusa',
+    reference: 'PO-024',
+    items: [
+      { name: 'Modul pelatihan jaringan', qty: '12', unit: 'buku', price: '85000' },
+      { name: 'Perangkat praktik', qty: '3', unit: 'set', price: '450000' },
+      { name: 'Kabel jaringan', qty: '12', unit: 'pcs', price: '35000' },
+    ],
+  };
+  const variations = {
+    invoice: { notes: 'Mohon cantumkan nomor invoice saat melakukan pembayaran.' },
+    delivery: { courier: 'Logistik Rainusa', notes: 'Mohon periksa jumlah dan kondisi barang saat diterima.' },
+    quote: {
+      subject: 'Penawaran perlengkapan pelatihan',
+      opening: 'Dengan hormat,\nBerikut penawaran perlengkapan untuk pelatihan jaringan di perusahaan Bapak dan Ibu.',
+      closing,
+    },
+    letter: {
+      subject: 'Konfirmasi jadwal pelatihan jaringan',
+      opening: 'Dengan hormat,\n\nMenindaklanjuti pembicaraan kita, kami mengonfirmasi pelaksanaan pelatihan jaringan di ruang pelatihan Rainusa, Batam.\n\nSesi pertama dimulai pukul 09.00 WIB. Peserta dapat melakukan registrasi mulai pukul 08.30 WIB di meja penerima tamu.\n\nMohon kirimkan daftar peserta paling lambat dua hari sebelum pelatihan agar kami dapat menyiapkan modul dan perangkat praktik.',
+      closing,
+    },
+  };
+  const doc = normalizeDoc({ ...example, ...variations[type] }, 'preview');
+  return preview(documentContent(doc, state.company));
+}
+
+function showTemplates(view) {
+  const options = Object.entries(templates).map(([type, template]) => `
+    <label class="format-row">
+      <input type="radio" name="format" value="${type}" ${type === selectedTemplate ? 'checked' : ''}>
+      <span>${esc(template.name)}</span>${icon('arrow')}
+    </label>`).join('');
+  view.innerHTML = `<section class="catalogue">
+    <div class="picker">
+      <h1 id="pick-title">Pilih template<span>.</span></h1>
+      <div class="formats" role="radiogroup" aria-labelledby="pick-title">${options}</div>
+      <button class="create-format" data-action="new"></button>
+    </div>
+    <div class="proof">
+      <div class="sheets">
+        <div class="sample-page" aria-hidden="true"></div>
+        <img class="fastener" src="assets/clip.webp" alt="">
+        <button class="zoom-sheet" aria-label="Perbesar contoh"></button>
+      </div>
+      <button class="view-example">${icon('eye')} Lihat contoh</button>
+    </div>
+    <dialog class="example-dialog" aria-label="Contoh dokumen">
+      <form method="dialog"><button class="btn" autofocus>Tutup</button></form>
+      <div class="example-body"></div>
+    </dialog>
+  </section>`;
+  const create = view.querySelector('.create-format');
+  const sample = view.querySelector('.sample-page');
+  const dialog = view.querySelector('.example-dialog');
+  function select(type) {
+    selectedTemplate = type;
+    create.dataset.value = type;
+    create.innerHTML = `Buat ${esc(templates[type].name.toLowerCase())} ${icon('arrow')}`;
+    sample.innerHTML = templateExample(type);
+  }
+  function expand() {
+    dialog.querySelector('.example-body').innerHTML = sample.innerHTML;
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  view.querySelector('.formats').onchange = event => select(event.target.value);
+  view.querySelector('.view-example').onclick = expand;
+  view.querySelector('.zoom-sheet').onclick = expand;
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  select(selectedTemplate);
+}
+
 const props = [
   ['folder', 'documents', 'Buka dokumen saya'],
   ['receipt', 'new', 'Buat invoice', 'invoice'],

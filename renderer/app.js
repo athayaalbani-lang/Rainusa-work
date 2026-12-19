@@ -59,10 +59,6 @@ function button(label, action, symbol = '', className = '', value = '') {
   return `<button type="button" class="btn ${className}" data-action="${action}" data-value="${esc(value)}">${symbol ? icon(symbol) : ''}${label}</button>`;
 }
 
-function templateCard(type, template) {
-  return `<button type="button" class="template-card" data-action="new" data-value="${type}"><span class="tile ${template.color}">${icon(template.icon)}</span><strong>${template.name}</strong><span class="description">${template.description}</span><span class="card-cta">Pakai template ${icon('arrow')}</span></button>`;
-}
-
 function createDoc(type, example = false) {
   const date = today();
   const [year, month] = date.split('-');
@@ -94,10 +90,8 @@ function docsTable() {
   return `<div class="table-scroll"><table class="list-table"><thead><tr><th>Dokumen</th><th>Penerima</th><th>Diperbarui</th><th>Status</th><th><span class="sr">Tindakan</span></th></tr></thead><tbody>${results.map(doc => { const template = templates[doc.type]; return `<tr><td><button class="doc-link" data-action="open" data-value="${esc(doc.id)}"><span class="tile ${template.color}">${icon(template.icon)}</span><span><strong>${esc(doc.number || 'Tanpa nomor')}</strong><small>${template.name}</small></span></button></td><td>${esc(doc.client || '—')}</td><td>${dateFormat.format(new Date(doc.updated))}</td><td><span class="badge ${doc.status}">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></td><td><div class="row table-actions"><button class="icon-btn" data-action="duplicate" data-value="${esc(doc.id)}" aria-label="Duplikat" title="Duplikat">${icon('copy')}</button><button class="icon-btn" data-action="delete" data-value="${esc(doc.id)}" aria-label="Hapus" title="Hapus">${icon('trash')}</button></div></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 
-function dashboard(onlyTemplates = false) {
+function dashboard() {
   const ready = state.docs.filter(doc => doc.status === 'ready').length;
-  const cards = `<div class="template-grid">${Object.entries(templates).map(([type, template]) => templateCard(type, template)).join('')}</div>`;
-  if (onlyTemplates) return `<div class="page-heading"><h1>Template Dokumen</h1><p>Pilih format dokumen yang ingin dibuat.</p></div>${cards}`;
   return `<div class="page-heading"><h1>Dokumen saya</h1>${button('Buat dokumen','templates','plus','primary')}</div>
   <div class="stats">${[['Total dokumen', state.docs.length, 'folder', 'amber'], ['Draf', state.docs.length - ready, 'edit', 'orange'], ['Siap digunakan', ready, 'check', 'blue']].map(([label, count, symbol, color]) => `<div class="stat"><span class="tile ${color}">${icon(symbol)}</span><div><small>${label}</small><strong>${count}</strong></div></div>`).join('')}</div>
   <section class="section"><div class="section-heading recent"><h2>Semua dokumen</h2><div class="filters"><label class="search">${icon('search')}<input id="search" aria-label="Cari dokumen" placeholder="Cari dokumen…" value="${esc(search)}"></label><select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>${Object.entries(templates).map(([id, template]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${template.name}</option>`).join('')}</select></div></div><div id="doc-table">${docsTable()}</div></section>`;
@@ -154,8 +148,10 @@ function render() {
     view.innerHTML = editor(state.docs.find(doc => doc.id === activeId));
   } else if (page === 'settings') {
     view.innerHTML = settings();
+  } else if (page === 'templates') {
+    showTemplates(view);
   } else {
-    view.innerHTML = dashboard(page === 'templates');
+    view.innerHTML = dashboard();
   }
   showSaveState();
 }
