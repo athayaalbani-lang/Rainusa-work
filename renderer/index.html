@@ -7,21 +7,30 @@
   <title>Rainusa · Studio Dokumen</title>
   <link rel="icon" href="assets/rainusa-symbol.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="studio.css">
   <script defer src="templates.js"></script>
   <script defer src="word.js"></script>
+  <script defer src="studio.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand"><div class="brand-logo"><img src="assets/rainusa-logo.png" alt="Rainusa" width="1094" height="228"></div><span>Studio Dokumen</span></div>
+  <div id="intro">
+    <img src="assets/rainusa-logo.png" alt="Rainusa" width="1094" height="228">
+    <div class="load-track"><div></div></div>
+    <span role="status">Menyiapkan studio…</span>
+    <button id="skip">Lewati</button>
+  </div>
+  <div class="shell" inert>
+    <header class="studio-bar">
+      <button class="brand-logo" data-action="home" aria-label="Rainusa · Beranda"><img src="assets/rainusa-logo.png" alt="Rainusa" width="1094" height="228"></button>
       <nav aria-label="Navigasi utama" id="nav"></nav>
-      <div class="local"><span></span> Mode lokal <small>Data tersimpan di perangkat ini</small></div>
-    </aside>
-    <div class="main">
-      <header class="topbar"><div id="breadcrumb"></div><div class="top-end"><span id="save-state" role="status"></span><div class="avatar" aria-hidden="true"><img src="assets/rainusa-symbol.png" alt="" width="192" height="192"></div></div></header>
-      <main id="view"></main>
-    </div>
+      <div class="tools">
+        <button id="motion" type="button"></button>
+        <button data-action="settings" title="Pengaturan" aria-label="Pengaturan" id="settings"></button>
+      </div>
+    </header>
+    <span id="save-state" role="status"></span>
+    <main id="view"></main>
   </div>
   <div id="print-root"></div>
   <div id="toast" role="status" aria-live="polite"></div>

@@ -9,6 +9,8 @@ const entry = `${origin}/index.html`;
 const assetTypes = new Map([
   ['/index.html', 'text/html'],
   ['/style.css', 'text/css'],
+  ['/studio.css', 'text/css'],
+  ['/studio.js', 'text/javascript'],
   ['/app.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
   ['/word.js', 'text/javascript'],
@@ -16,6 +18,9 @@ const assetTypes = new Map([
   ['/assets/rainusa-symbol.png', 'image/png'],
   ['/assets/overpass-latin.woff2', 'font/woff2'],
 ]);
+for (const name of ['folder', 'receipt', 'clip', 'seal', 'star', 'ring']) {
+  assetTypes.set('/assets/' + name + '.webp', 'image/webp');
+}
 const exportsByType = {
   docx: 'Dokumen Microsoft Word',
   pdf: 'Dokumen PDF',
@@ -73,7 +78,7 @@ else {
     Menu.setApplicationMenu(null);
     window = new BrowserWindow({
       title: 'Rainusa Studio Dokumen', width: 1330, height: 870,
-      minWidth: 690, minHeight: 510, backgroundColor: '#f7f5f2', show: false,
+      minWidth: 690, minHeight: 510, backgroundColor: '#f7f6f1', show: false,
       icon: path.join(__dirname, 'renderer', 'assets', 'rainusa.ico'),
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
     });

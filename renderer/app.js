@@ -90,7 +90,7 @@ function navigate(target) {
 function docsTable() {
   const term = search.trim().toLowerCase();
   const results = [...state.docs].sort((a, b) => b.updated.localeCompare(a.updated)).filter(doc => (!filter || filter === doc.type) && [doc.number, doc.client, templates[doc.type].name].some(part => part.toLowerCase().includes(term)));
-  if (!results.length) return `<div class="empty"><span class="tile amber">${icon('folder')}</span><strong>${state.docs.length ? 'Dokumen tidak ditemukan' : 'Belum ada dokumen'}</strong><p>${state.docs.length ? 'Coba ubah pencarian atau filter jenis dokumen.' : 'Pilih template di atas untuk memulai dokumen pertama.'}</p>${state.docs.length ? '' : button('Buka contoh surat penawaran', 'sample', 'eye', 'subtle')}</div>`;
+  if (!results.length) return `<div class="empty"><span class="tile amber">${icon('folder')}</span><strong>${state.docs.length ? 'Dokumen tidak ditemukan' : 'Belum ada dokumen'}</strong><p>${state.docs.length ? 'Coba ubah pencarian atau filter jenis dokumen.' : 'Pilih Buat dokumen untuk memulai dari template.'}</p>${state.docs.length ? '' : button('Buka contoh surat penawaran', 'sample', 'eye', 'subtle')}</div>`;
   return `<div class="table-scroll"><table class="list-table"><thead><tr><th>Dokumen</th><th>Penerima</th><th>Diperbarui</th><th>Status</th><th><span class="sr">Tindakan</span></th></tr></thead><tbody>${results.map(doc => { const template = templates[doc.type]; return `<tr><td><button class="doc-link" data-action="open" data-value="${esc(doc.id)}"><span class="tile ${template.color}">${icon(template.icon)}</span><span><strong>${esc(doc.number || 'Tanpa nomor')}</strong><small>${template.name}</small></span></button></td><td>${esc(doc.client || '—')}</td><td>${dateFormat.format(new Date(doc.updated))}</td><td><span class="badge ${doc.status}">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></td><td><div class="row table-actions"><button class="icon-btn" data-action="duplicate" data-value="${esc(doc.id)}" aria-label="Duplikat" title="Duplikat">${icon('copy')}</button><button class="icon-btn" data-action="delete" data-value="${esc(doc.id)}" aria-label="Hapus" title="Hapus">${icon('trash')}</button></div></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 
@@ -98,10 +98,9 @@ function dashboard(onlyTemplates = false) {
   const ready = state.docs.filter(doc => doc.status === 'ready').length;
   const cards = `<div class="template-grid">${Object.entries(templates).map(([type, template]) => templateCard(type, template)).join('')}</div>`;
   if (onlyTemplates) return `<div class="page-heading"><h1>Template Dokumen</h1><p>Pilih format dokumen yang ingin dibuat.</p></div>${cards}`;
-  return `<section class="hero"><div class="hero-content"><h1>Ruang kerja dokumen</h1><p>Buat invoice, surat penawaran, dan dokumen perusahaan dari satu tempat.</p>${button('Buat dokumen', 'templates', 'plus', 'hero-btn')}</div><div class="hero-art" aria-hidden="true"><div class="art-back"></div><div class="art-front"><i></i><b></b><b></b><b></b><em></em></div><div class="art-check">${icon('check')}</div></div></section>
+  return `<div class="page-heading"><h1>Dokumen saya</h1>${button('Buat dokumen','templates','plus','primary')}</div>
   <div class="stats">${[['Total dokumen', state.docs.length, 'folder', 'amber'], ['Draf', state.docs.length - ready, 'edit', 'orange'], ['Siap digunakan', ready, 'check', 'blue']].map(([label, count, symbol, color]) => `<div class="stat"><span class="tile ${color}">${icon(symbol)}</span><div><small>${label}</small><strong>${count}</strong></div></div>`).join('')}</div>
-  <section class="section"><div class="section-heading"><div><h2>Mulai dari template</h2><p>Pilih jenis dokumen, lalu isi detailnya.</p></div></div>${cards}</section>
-  <section class="section"><div class="section-heading recent"><div><h2>Dokumen saya</h2><p>Buka kembali atau kelola dokumen yang tersimpan.</p></div><div class="filters"><label class="search">${icon('search')}<input id="search" aria-label="Cari dokumen" placeholder="Cari dokumen…" value="${esc(search)}"></label><select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>${Object.entries(templates).map(([id, template]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${template.name}</option>`).join('')}</select></div></div><div id="doc-table">${docsTable()}</div></section>`;
+  <section class="section"><div class="section-heading recent"><h2>Semua dokumen</h2><div class="filters"><label class="search">${icon('search')}<input id="search" aria-label="Cari dokumen" placeholder="Cari dokumen…" value="${esc(search)}"></label><select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>${Object.entries(templates).map(([id, template]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${template.name}</option>`).join('')}</select></div></div><div id="doc-table">${docsTable()}</div></section>`;
 }
 
 function control(name, label, value, options = {}, scope = 'doc') {
@@ -131,7 +130,7 @@ function editor(doc) {
   const textFields = template.fields.filter(name => fields[name].multiline);
   const templateControl = name => control(name, name === 'due' && doc.type === 'quote' ? 'Berlaku sampai' : fields[name].label, doc[name], fields[name]);
   const content = tab === 'items' ? itemEditor(doc, template) : tab === 'notes' ? `<div class="form-grid">${textFields.map(templateControl).join('')}${control('notes', 'Catatan tambahan', doc.notes, { multiline: true })}${control('signature', 'Nama penandatangan', doc.signature)}${control('role', 'Jabatan', doc.role)}</div>` : `<h3>Informasi dokumen</h3><div class="form-grid">${control('number', 'Nomor dokumen', doc.number)}${control('date', 'Tanggal dokumen', doc.date, { type: 'date' })}${primaryFields.map(templateControl).join('')}</div><h3 class="form-divider">Informasi penerima</h3><div class="form-grid">${control('client', 'Nama penerima / perusahaan', doc.client, { placeholder: 'Nama penerima' })}${control('clientContact', 'Email / telepon', doc.clientContact)}${control('address', 'Alamat penerima', doc.address, { multiline: true })}</div>`;
-  return `<button class="back" data-action="home">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>A4</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
+  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>A4</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
 }
 
 function settings() {
@@ -140,11 +139,24 @@ function settings() {
 }
 
 function render() {
-  const nav = [['home', 'folder', 'Dokumen'], ['templates', 'grid', 'Template'], ['settings', 'settings', 'Pengaturan']];
-  $('nav').innerHTML = nav.map(([id, symbol, label]) => `<button data-action="${id}"${page === id || (page === 'edit' && id === 'home') ? ' aria-current="page"' : ''}>${icon(symbol)} ${label}</button>`).join('');
-  const label = page === 'edit' ? 'Editor dokumen' : nav.find(([id]) => id === page)[2];
-  $('breadcrumb').innerHTML = `<span>Ruang kerja</span><i> / </i><strong>${label}</strong>`;
-  $('view').innerHTML = page === 'edit' ? editor(state.docs.find(doc => doc.id === activeId)) : page === 'settings' ? settings() : dashboard(page === 'templates');
+  const sections = {home: 'Beranda', templates: 'Template', documents: 'Dokumen'};
+  const active = page === 'edit' ? 'documents' : page;
+  $('nav').innerHTML = Object.entries(sections).map(([id, label]) =>
+    `<button data-action="${id}"${active === id ? ' aria-current="page"' : ''}>${label}</button>`
+  ).join('');
+  if (page === 'settings') $('settings').setAttribute('aria-current', 'page');
+  else $('settings').removeAttribute('aria-current');
+  const view = $('view');
+  if (page === 'home') {
+    view.innerHTML = studioHome();
+    enableStage(view.querySelector('.stage'));
+  } else if (page === 'edit') {
+    view.innerHTML = editor(state.docs.find(doc => doc.id === activeId));
+  } else if (page === 'settings') {
+    view.innerHTML = settings();
+  } else {
+    view.innerHTML = dashboard(page === 'templates');
+  }
   showSaveState();
 }
 
@@ -200,7 +212,7 @@ document.addEventListener('click', event => {
   if (!target) return;
   const { action, value } = target.dataset;
   const doc = state.docs.find(entry => entry.id === activeId);
-  if (['home', 'templates', 'settings'].includes(action)) navigate(action);
+  if (['home', 'documents', 'templates', 'settings'].includes(action)) navigate(action);
   else if (action === 'new') createDoc(value);
   else if (action === 'sample') createDoc('quote', true);
   else if (action === 'open') openDoc(value);
@@ -262,3 +274,4 @@ $('import-file').addEventListener('change', async event => {
 });
 
 render();
+startStudio();
