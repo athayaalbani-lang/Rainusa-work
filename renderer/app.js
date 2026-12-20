@@ -73,6 +73,7 @@ function createDoc(type, example = false) {
 
 function openDoc(id) {
   if (!state.docs.some(doc => doc.id === id)) return;
+  selectedId = id;
   activeId = id; tab = 'detail'; mobilePreview = false;
   navigate('edit');
 }
@@ -81,20 +82,6 @@ function navigate(target) {
   page = target;
   render();
   window.scrollTo(0, 0);
-}
-
-function docsTable() {
-  const term = search.trim().toLowerCase();
-  const results = [...state.docs].sort((a, b) => b.updated.localeCompare(a.updated)).filter(doc => (!filter || filter === doc.type) && [doc.number, doc.client, templates[doc.type].name].some(part => part.toLowerCase().includes(term)));
-  if (!results.length) return `<div class="empty"><span class="tile amber">${icon('folder')}</span><strong>${state.docs.length ? 'Dokumen tidak ditemukan' : 'Belum ada dokumen'}</strong><p>${state.docs.length ? 'Coba ubah pencarian atau filter jenis dokumen.' : 'Pilih Buat dokumen untuk memulai dari template.'}</p>${state.docs.length ? '' : button('Buka contoh surat penawaran', 'sample', 'eye', 'subtle')}</div>`;
-  return `<div class="table-scroll"><table class="list-table"><thead><tr><th>Dokumen</th><th>Penerima</th><th>Diperbarui</th><th>Status</th><th><span class="sr">Tindakan</span></th></tr></thead><tbody>${results.map(doc => { const template = templates[doc.type]; return `<tr><td><button class="doc-link" data-action="open" data-value="${esc(doc.id)}"><span class="tile ${template.color}">${icon(template.icon)}</span><span><strong>${esc(doc.number || 'Tanpa nomor')}</strong><small>${template.name}</small></span></button></td><td>${esc(doc.client || '—')}</td><td>${dateFormat.format(new Date(doc.updated))}</td><td><span class="badge ${doc.status}">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></td><td><div class="row table-actions"><button class="icon-btn" data-action="duplicate" data-value="${esc(doc.id)}" aria-label="Duplikat" title="Duplikat">${icon('copy')}</button><button class="icon-btn" data-action="delete" data-value="${esc(doc.id)}" aria-label="Hapus" title="Hapus">${icon('trash')}</button></div></td></tr>`; }).join('')}</tbody></table></div>`;
-}
-
-function dashboard() {
-  const ready = state.docs.filter(doc => doc.status === 'ready').length;
-  return `<div class="page-heading"><h1>Dokumen saya</h1>${button('Buat dokumen','templates','plus','primary')}</div>
-  <div class="stats">${[['Total dokumen', state.docs.length, 'folder', 'amber'], ['Draf', state.docs.length - ready, 'edit', 'orange'], ['Siap digunakan', ready, 'check', 'blue']].map(([label, count, symbol, color]) => `<div class="stat"><span class="tile ${color}">${icon(symbol)}</span><div><small>${label}</small><strong>${count}</strong></div></div>`).join('')}</div>
-  <section class="section"><div class="section-heading recent"><h2>Semua dokumen</h2><div class="filters"><label class="search">${icon('search')}<input id="search" aria-label="Cari dokumen" placeholder="Cari dokumen…" value="${esc(search)}"></label><select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>${Object.entries(templates).map(([id, template]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${template.name}</option>`).join('')}</select></div></div><div id="doc-table">${docsTable()}</div></section>`;
 }
 
 function control(name, label, value, options = {}, scope = 'doc') {
@@ -127,11 +114,6 @@ function editor(doc) {
   return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>A4</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
 }
 
-function settings() {
-  const company = state.company;
-  return `<div class="page-heading"><h1>Pengaturan</h1><p>Kelola identitas perusahaan dan cadangan dokumen lokal.</p></div><div class="settings-grid"><section class="editor-card form-body"><h2>Profil perusahaan</h2><p>Identitas tampil di dokumen. Nama penandatangan dan jabatan menjadi isian awal dokumen baru.</p><div class="form-grid">${control('name', 'Nama perusahaan', company.name, {}, 'company')}${control('phone', 'Telepon', company.phone, {}, 'company')}${control('email', 'Email', company.email, { type: 'email' }, 'company')}${control('address', 'Alamat perusahaan', company.address, { multiline: true }, 'company')}${control('signature', 'Nama penandatangan', company.signature, {}, 'company')}${control('role', 'Jabatan', company.role, {}, 'company')}</div><div class="row settings-actions">${button('Simpan profil', 'profile', 'check', 'primary')}</div></section><section class="editor-card form-body backup"><h2>Cadangan data</h2><p>Ekspor profil dan dokumen ke file JSON. Impor cadangan akan menambahkan salinan dokumen dan mempertahankan profil saat ini, kecuali profil masih kosong.</p><div class="row settings-actions">${button('Ekspor cadangan', 'backup', 'download')}${button('Impor cadangan', 'import', 'folder')}</div></section></div>`;
-}
-
 function render() {
   const sections = {home: 'Beranda', templates: 'Template', documents: 'Dokumen'};
   const active = page === 'edit' ? 'documents' : page;
@@ -147,11 +129,11 @@ function render() {
   } else if (page === 'edit') {
     view.innerHTML = editor(state.docs.find(doc => doc.id === activeId));
   } else if (page === 'settings') {
-    view.innerHTML = settings();
+    showSettings(view);
   } else if (page === 'templates') {
     showTemplates(view);
   } else {
-    view.innerHTML = dashboard();
+    showDocuments(view);
   }
   showSaveState();
 }
@@ -184,8 +166,6 @@ function decimalInput(value) {
 
 document.addEventListener('input', event => {
   const input = event.target;
-  if (input.id === 'search') { search = input.value; $('doc-table').innerHTML = docsTable(); return; }
-  if (input.id === 'filter') { filter = input.value; $('doc-table').innerHTML = docsTable(); return; }
   if (page !== 'edit') return;
   const doc = state.docs.find(entry => entry.id === activeId);
   if (input.dataset.doc) {
@@ -244,8 +224,13 @@ document.addEventListener('click', event => {
     $('print-root').innerHTML = preview(documentContent(doc, state.company));
     void saveFile(`${fileName(doc)}.pdf`, 'pdf');
   } else if (action === 'profile') {
-    for (const input of document.querySelectorAll('[data-company]')) state.company[input.dataset.company] = input.value.trim();
-    save(); toast(storageMessage || 'Profil perusahaan disimpan.');
+    const previous = state.company;
+    state.company = Object.fromEntries(Object.entries(profileDraft).map(([key, value]) => [key, value.trim()]));
+    save();
+    if (storageMessage) state.company = previous;
+    else profileDraft = null;
+    showSettings($('view'));
+    toast(storageMessage || 'Profil perusahaan disimpan.');
   } else if (action === 'backup') void saveFile(`Rainusa-cadangan-${today()}.json`, 'json', JSON.stringify({ version: 1, ...state }, null, 2));
   else if (action === 'import') $('import-file').click();
 });
@@ -262,7 +247,8 @@ $('import-file').addEventListener('change', async event => {
     const raw = JSON.parse(await file.text());
     if (raw?.version !== 1 || !Array.isArray(raw.docs) || !raw.company || !raw.docs.every(doc => doc && isType(doc.type))) throw new Error('Cadangan tidak valid');
     const docs = raw.docs.map(doc => normalizeDoc(doc, uid()));
-    if (Object.keys(companyDefaults).every(field => state.company[field] === companyDefaults[field])) {
+    if (!hasProfileChanges() && Object.keys(companyDefaults).every(field => state.company[field] === companyDefaults[field])) {
+      profileDraft = null;
       for (const field of Object.keys(companyDefaults)) if (typeof raw.company[field] === 'string') state.company[field] = raw.company[field];
     }
     state.docs.push(...docs); save(); render(); toast(storageMessage || `${docs.length} dokumen ditambahkan dari cadangan.`);

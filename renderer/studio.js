@@ -2,7 +2,7 @@
 
 let selectedTemplate = 'invoice';
 
-function templateExample(type) {
+function templateExample(type, company = state.company) {
   const date = today();
   const [year, month] = date.split('-');
   const closing = 'Terima kasih atas perhatian dan kerja sama Bapak dan Ibu.';
@@ -11,7 +11,8 @@ function templateExample(type) {
     number: `${templates[type].code}/${year}/${month}/001`,
     client: 'PT Contoh Nusantara',
     address: 'Jl. Melati No. 12, Batam',
-    signature: 'Tim Rainusa',
+    signature: company.signature,
+    role: company.role,
     reference: 'PO-024',
     items: [
       { name: 'Modul pelatihan jaringan', qty: '12', unit: 'buku', price: '85000' },
@@ -34,7 +35,7 @@ function templateExample(type) {
     },
   };
   const doc = normalizeDoc({ ...example, ...variations[type] }, 'preview');
-  return preview(documentContent(doc, state.company));
+  return preview(documentContent(doc, company));
 }
 
 function showTemplates(view) {
@@ -49,39 +50,18 @@ function showTemplates(view) {
       <div class="formats" role="radiogroup" aria-labelledby="pick-title">${options}</div>
       <button class="create-format" data-action="new"></button>
     </div>
-    <div class="proof">
-      <div class="sheets">
-        <div class="sample-page" aria-hidden="true"></div>
-        <img class="fastener" src="assets/clip.webp" alt="">
-        <button class="zoom-sheet" aria-label="Perbesar contoh"></button>
-      </div>
-      <button class="view-example">${icon('eye')} Lihat contoh</button>
-    </div>
-    <dialog class="example-dialog" aria-label="Contoh dokumen">
-      <form method="dialog"><button class="btn" autofocus>Tutup</button></form>
-      <div class="example-body"></div>
-    </dialog>
+    <div class="proof">${sheetPreview('', 'Lihat contoh', 'clip')}</div>
   </section>`;
   const create = view.querySelector('.create-format');
   const sample = view.querySelector('.sample-page');
-  const dialog = view.querySelector('.example-dialog');
   function select(type) {
     selectedTemplate = type;
     create.dataset.value = type;
     create.innerHTML = `Buat ${esc(templates[type].name.toLowerCase())} ${icon('arrow')}`;
     sample.innerHTML = templateExample(type);
   }
-  function expand() {
-    dialog.querySelector('.example-body').innerHTML = sample.innerHTML;
-    dialog.showModal();
-    dialog.scrollTop = 0;
-  }
   view.querySelector('.formats').onchange = event => select(event.target.value);
-  view.querySelector('.view-example').onclick = expand;
-  view.querySelector('.zoom-sheet').onclick = expand;
-  dialog.onclick = event => {
-    if (event.target === dialog) dialog.close();
-  };
+  enablePreview(view.querySelector('.proof'));
   select(selectedTemplate);
 }
 

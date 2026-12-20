@@ -10,6 +10,7 @@ const assetTypes = new Map([
   ['/index.html', 'text/html'],
   ['/style.css', 'text/css'],
   ['/studio.css', 'text/css'],
+  ['/workspace.js', 'text/javascript'],
   ['/studio.js', 'text/javascript'],
   ['/app.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],

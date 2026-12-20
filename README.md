@@ -9,6 +9,10 @@ Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, da
 
 Di beranda, klik lembar invoice untuk membuat tagihan, klip untuk memilih template, atau folder untuk membuka dokumen tersimpan. Seret objek untuk menggesernya. Pintasan di kanan bawah membuka dokumen terakhir yang diperbarui.
 
+Di **Dokumen**, pilih status, ketik nomor atau penerima, dan pilih jenis surat untuk mempersempit hasil. Klik satu kali untuk melihat pratinjau. Klik dua kali atau pilih **Edit** untuk membuka editor.
+
+Di **Pengaturan**, perubahan pada **Profil** dan **Penandatangan** langsung terlihat di contoh surat. **Simpan profil** menyimpan kedua bagian sekaligus. Klik **Batalkan perubahan** untuk memulihkan isian terakhir yang tersimpan. Menu **Cadangan** memakai data yang sudah disimpan.
+
 ## Pengembangan
 
 Jalankan perintah ini di Windows dengan Node.js 22.12 atau lebih baru.
