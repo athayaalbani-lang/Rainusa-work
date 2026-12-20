@@ -1,6 +1,6 @@
 # Rainusa Studio Dokumen
 
-Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, dan surat umum. Aplikasi berjalan secara lokal. Buka `Rainusa-Studio-Dokumen.exe` untuk memulai.
+Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, dan surat umum. Ekstrak ZIP sekali ke folder tetap, lalu buka **Rainusa Studio Dokumen.exe** di dalamnya. Simpan seluruh isi folder bersama agar aplikasi bisa langsung berjalan saat dibuka. Untuk akses cepat, buat pintasan ke file EXE tersebut.
 
 1. Layar pembuka beralih otomatis ke beranda. Klik **Lewati** untuk langsung masuk. Klik tombol pengaturan di kanan atas, isi identitas perusahaan, lalu klik **Simpan profil**.
 2. Pilih jenis dokumen di halaman **Template**. Klik **Lihat contoh** untuk memperbesar lembar contoh. Tekan **Esc** untuk kembali. Klik tombol oranye untuk membuat draf kosong dari template yang dipilih. Aplikasi menyimpan isian secara otomatis.
@@ -19,7 +19,7 @@ npm start
 npm run build:win
 ```
 
-Hasil build portabel 64-bit berada di `dist/Rainusa-Studio-Dokumen.exe`. Build saat ini tanpa tanda tangan digital.
+Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kemas seluruh folder menjadi ZIP. Build saat ini tanpa tanda tangan digital.
 
 ## Menyesuaikan format resmi
 

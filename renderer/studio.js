@@ -151,10 +151,12 @@ function startStudio() {
     document.body.classList.add('loaded');
   }
   $('skip').onclick = finish;
-  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const assets = [...document.images].map(image => image.decode());
-  Promise.allSettled([document.fonts.ready, ...assets, delay(paused ? 0 : 1250)]).then(finish);
-  setTimeout(finish, 2600);
+  // Decorative illustrations can finish decoding after navigation is available.
+  const fallback = setTimeout(finish, 500);
+  Promise.allSettled([document.fonts.ready, intro.querySelector('img').decode()]).then(() => {
+    clearTimeout(fallback);
+    finish();
+  });
 }
 
 function enableStage(stage) {

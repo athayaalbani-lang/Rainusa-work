@@ -166,7 +166,7 @@
   #intro img { width: min(38vw, 360px); height: auto; }
   #intro span { color: var(--muted); font-size: 15px; }
   .load-track { height: 5px; width: min(38vw, 360px); background: #e3e1da; border-radius: 9px; overflow: hidden; }
-  .load-track div { height: 100%; background: var(--brand); animation: load 1.25s ease-in-out both; }
+  .load-track div { height: 100%; background: var(--brand); animation: load .5s ease-out both; }
   @keyframes load { from { transform: translateX(-100%); } to { transform: translateX(0); } }
   #skip { position: absolute; bottom: 5vh; right: 4vw; text-decoration: underline; }
   #view { padding: 3vh 4vw 5vh; }
