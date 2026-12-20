@@ -7,7 +7,7 @@ Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, da
 3. Klik **Word** untuk DOCX atau **Simpan PDF** untuk PDF A4. Pilih nama dan folder tujuan di dialog Windows.
 4. Gunakan **Ekspor cadangan** dan **Impor cadangan** untuk memindahkan dokumen antarperangkat atau dari versi awal berbasis browser. Impor menambahkan salinan dokumen dan mengisi profil bila masih memakai pengaturan bawaan.
 
-Di beranda, klik lembar invoice untuk membuat tagihan, klip untuk memilih template, atau folder untuk membuka dokumen tersimpan. Seret objek untuk menggesernya. Tombol jeda di kanan atas menyimpan preferensi animasi pada perangkat ini. Pintasan di kanan bawah membuka dokumen terakhir yang diperbarui.
+Di beranda, klik lembar invoice untuk membuat tagihan, klip untuk memilih template, atau folder untuk membuka dokumen tersimpan. Seret objek untuk menggesernya. Pintasan di kanan bawah membuka dokumen terakhir yang diperbarui.
 
 ## Pengembangan
 

@@ -113,36 +113,14 @@ function studioHome() {
       </div>
     </div>
     <footer>
-      <span class="offline">Mode lokal</span>
       ${recent ? `<button data-action="open" data-value="${esc(recent.id)}">Lanjutkan <strong>${esc(recent.number || templates[recent.type].name)}</strong> ${icon('arrow')}</button>` :
         `<button data-action="sample">Buka contoh penawaran ${icon('arrow')}</button>`}
     </footer>
   </section>`;
 }
 
-function updateMotion(paused) {
-  document.body.classList.toggle('paused', paused);
-  const toggle = $('motion');
-  toggle.title = paused ? 'Aktifkan animasi' : 'Jeda animasi';
-  toggle.setAttribute('aria-label', toggle.title);
-  toggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-    <path d="${paused ? 'M6 4l14 8-14 8Z' : 'M6 4h4v16H6z M14 4h4v16h-4z'}"/></svg>`;
-}
-
 function startStudio() {
-  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try {
-    const setting = localStorage.getItem('rainusa-motion');
-    if (setting !== null) paused = setting === 'paused';
-  } catch { /* Use the system preference. */ }
-  updateMotion(paused);
   $('settings').innerHTML = icon('settings');
-  $('motion').onclick = () => {
-    paused = !paused;
-    updateMotion(paused);
-    try { localStorage.setItem('rainusa-motion', paused ? 'paused' : 'active'); }
-    catch { /* Keep this preference for the current session. */ }
-  };
   const intro = $('intro');
   function finish() {
     if (!intro.isConnected) return;
@@ -180,7 +158,6 @@ function enableStage(stage) {
       drag.item.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 12}deg)`;
       return;
     }
-    if (document.body.classList.contains('paused')) return;
     const x = event.clientX / innerWidth - .5;
     const y = event.clientY / innerHeight - .5;
     objects.forEach((obj, i) => {

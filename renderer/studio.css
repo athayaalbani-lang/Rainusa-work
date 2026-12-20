@@ -7,7 +7,7 @@
     background: var(--canvas);
     color: var(--ink);
   }
-  .studio-bar, .tools, #nav, .start-actions, .landing footer, .landing footer button, .offline {
+  .studio-bar, .tools, #nav, .start-actions, .landing footer, .landing footer button {
     display: flex;
     align-items: center;
   }
@@ -103,18 +103,10 @@
   .launch svg { transition: transform .25s; width: 23px; height: 23px; }
   .launch:hover svg { transform: translateX(5px); }
   .landing footer {
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: 16px 4vw 3.5vh;
     font-size: 14px;
     font-weight: 550;
-  }
-  .offline { gap: 9px; color: #53514d; }
-  .offline:before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    background: var(--brand);
-    border-radius: 50%;
   }
   .landing footer button { gap: 7px; max-width: 64vw; }
   .landing footer strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
@@ -142,16 +134,13 @@
   .ring { width: min(9vw, 14vh); bottom: 1%; left: 30%; }
   .prop:nth-child(even) img { animation-delay: -3s; }
   .prop:nth-child(3n) img { animation-delay: -5s; }
-  .loaded:not(.paused) .prop { animation: arrive .85s cubic-bezier(.2,.87,.28,1.12) both; }
-  .loaded:not(.paused) .headline, .loaded:not(.paused) .page-heading {
+  .loaded .prop { animation: arrive .85s cubic-bezier(.2,.87,.28,1.12) both; }
+  .loaded .headline, .loaded .page-heading {
     animation: lift .55s ease-out both;
   }
   @keyframes drift { from { translate: 0 -3%; rotate: -4deg; } to { translate: 0 3%; rotate: 4deg; } }
   @keyframes arrive { from { scale: .24; rotate: -30deg; opacity: 0; } to { scale: 1; rotate: 0deg; opacity: 1; } }
   @keyframes lift { from { opacity: 0; translate: 0 22px; } }
-  .paused .prop img { animation: none; }
-  .paused .prop, .paused .prop img, .paused .start-actions button { transition: none; }
-  .paused .prop:not(.dragging) { transform: none !important; }
   #intro {
     position: fixed;
     inset: 0;
@@ -292,10 +281,10 @@
   .example-dialog form { position: sticky; top: 0; text-align: right; background: #fff; padding: 10px 16px; }
   .example-dialog .paper { padding: 8px 7% 8%; font-size: 15px; box-shadow: none; }
   .example-dialog .paper p { margin: 0 0 9px; color: inherit; }
-  body:not(.paused) .sheets { transition: transform .45s ease; }
-  body:not(.paused) .sheets:hover { transform: rotate(1deg) scale(1.035); }
-  body:not(.paused) .format-row svg { transition: transform .25s, opacity .25s; }
-  body:not(.paused) .sample-page .paper { animation: page-turn .33s ease-out; }
+  .sheets { transition: transform .45s ease; }
+  .sheets:hover { transform: rotate(1deg) scale(1.035); }
+  .format-row svg { transition: transform .25s, opacity .25s; }
+  .sample-page .paper { animation: page-turn .33s ease-out; }
   @keyframes page-turn { from { opacity: .3; translate: 0 14px; } }
   .btn { border-radius: 24px; padding: 10px 17px; font-size: 14px; }
   .btn.primary { color: var(--ink); background: var(--brand); border-color: var(--brand); }
