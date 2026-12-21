@@ -6,7 +6,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const $ = id => document.getElementById(id);
 const key = 'rainusa-studio-v1';
 const companyDefaults = { name: 'PT Rainusa', address: '', email: '', phone: '', signature: '', role: '' };
-const itemDefaults = { duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
+const itemDefaults = { programMode:'', duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
 const docFields = ['layout','pr','approver','job','approved','participants',
   ...Array.from({length:8}, (_,i)=>['person'+i,'position'+i,'department'+i]).flat(),
   'number', 'date', 'client', 'address', 'clientContact', 'notes', 'signature', 'role', 'discount', 'tax', ...Object.keys(fields)];
@@ -86,6 +86,7 @@ function control(name, label, value, options = {}, scope = 'doc') {
   if (page === 'edit' && !options.type && !options.placeholder) options = {...options,placeholder:'-'};
   const binding = Number.isInteger(scope) ? `data-item="${scope}" data-item-field="${name}"` : `data-${scope}="${name}"`;
   const attributes = `${binding}${options.placeholder ? ` placeholder="${esc(options.placeholder)}"` : ''}${options.decimal ? ' inputmode="decimal"' : ''}`;
+  if (name === 'price') return `<label class="field"><span>Harga satuan</span><span class="rupiah"><span>Rp</span><input ${binding} inputmode="decimal" placeholder="0" value="${value ? number(amount(value)) : ''}"></span></label>`;
   const input = options.multiline ? `<textarea ${attributes} rows="3">${esc(value)}</textarea>` : `<input type="${options.type || 'text'}" ${attributes} value="${esc(value)}">`;
   return `<label class="field${options.multiline ? ' wide' : ''}"><span>${label}</span>${input}</label>`;
 }
@@ -165,6 +166,14 @@ function decimalInput(value) {
   return `${whole.slice(0, 12)}${tail}`;
 }
 
+document.addEventListener('focusin', ({target}) => {
+  if (target.dataset.itemField !== 'price') return;
+  target.value = target.value.replaceAll('.', '');
+});
+document.addEventListener('focusout', ({target}) => {
+  if (target.dataset.itemField === 'price' && target.value) target.value = number(amount(target.value));
+});
+
 document.addEventListener('input', event => {
   const input = event.target;
   if (page !== 'edit') return;
@@ -178,7 +187,12 @@ document.addEventListener('input', event => {
     if (input.dataset.doc === 'number') $('editor-number').textContent = input.value || 'Tanpa nomor';
   } else if (input.dataset.item) {
     const field = input.dataset.itemField;
-    if (field === 'qty' || field === 'price') input.value = decimalInput(input.value);
+    if (field === 'price') {
+      // Indonesian prices use dots for grouping and a comma for fractions.
+      const raw = input.value.trim().replace(/,-$/, '').replaceAll('.', '');
+      const clean = decimalInput(raw);
+      if (input.value !== clean) input.value = clean;
+    } else if (field === 'qty') input.value = decimalInput(input.value);
     doc.items[Number(input.dataset.item)][field] = input.value;
   } else return;
   edit(doc);
@@ -231,7 +245,7 @@ document.addEventListener('click', event => {
     if (action === 'add-item') doc.items.push(isLetterForm(doc) ? emptyItem() : { ...itemDefaults });
     else doc.items.splice(Number(value), 1);
     edit(doc); render();
-    if (action === 'add-item') $('view').querySelector(`[data-item="${doc.items.length - 1}"][data-item-field="name"]`)?.focus();
+    if (action === 'add-item') $('view').querySelector(`[data-program="${doc.items.length-1}"],[data-item="${doc.items.length - 1}"][data-item-field="name"]`)?.focus();
   } else if (action === 'status') {
     if (doc.status === 'draft' && ![doc.number, doc.client, doc.date].every(value => value.trim())) { tab = 'detail'; mobilePreview = false; render(); toast('Isi nomor, tanggal, dan penerima sebelum menandai siap.'); return; }
     doc.status = doc.status === 'ready' ? 'draft' : 'ready'; edit(doc); render();

@@ -13,6 +13,7 @@ const assetTypes = new Map([
   ['/workspace.js', 'text/javascript'],
   ['/studio.js', 'text/javascript'],
   ['/letter.js', 'text/javascript'],
+  ['/programs.js', 'text/javascript'],
   ...['approval','quotation','billing'].map(name => ['/assets/'+name+'.svg','image/svg+xml']),
   ['/app.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],

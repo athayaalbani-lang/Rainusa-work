@@ -1,0 +1,60 @@
+'use strict';
+
+// Offline catalogue from https://rainusa.net/silabus
+const programs = {
+  "CompTIA": [
+    "CompTIA A+",
+    "CompTIA Data+",
+    "CompTIA Project+",
+    "CompTIA Security+"
+  ],
+  "Cybersecurity": [
+    "Computer Security Awareness"
+  ],
+  "Design & Creative": [
+    "Adobe Illustrator"
+  ],
+  "Design & Engineering": [
+    "AutoCAD 2D & 3D"
+  ],
+  "ISO & Management": [
+    "ISO 14001:2026 Awareness",
+    "ISO 9001:2026 Awareness"
+  ],
+  "ISO & Security": [
+    "Fortigate"
+  ],
+  "IT Specialist": [
+    "IT Specialist - Artificial Intelligence",
+    "IT Specialist - Cloud Computing",
+    "IT Specialist - Cybersecurity",
+    "IT Specialist - Data Analytics",
+    "IT Specialist - Network Security",
+    "IT Specialist - Networking",
+    "IT Specialist - Python",
+    "IT Specialist - Software Development"
+  ],
+  "Infrastructure": [
+    "Data Center Infrastructure & Operations"
+  ],
+  "Microsoft": [
+    "Microsoft Azure Administrator",
+    "Microsoft Excel",
+    "Microsoft Excel Advance",
+    "Microsoft Office",
+    "Microsoft Office 365 Security Administration",
+    "Microsoft Power BI",
+    "Microsoft Project"
+  ],
+  "MikroTik": [
+    "MikroTik MTCNA",
+    "MikroTik MTCNA + MTCRE (Combo)",
+    "MikroTik MTCRE"
+  ],
+  "Programming": [
+    "C++ Programming"
+  ],
+  "Programming & Web": [
+    "Web Programming dengan PHP"
+  ]
+};

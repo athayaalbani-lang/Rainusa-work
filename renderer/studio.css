@@ -491,3 +491,12 @@
   #print-root .rni {page:letterForm; width:612pt; height:792pt; margin:0; break-inside:avoid}
   #print-root .rni + .rni {break-before:page}
 }
+
+@media screen {
+  .custom-program[hidden] { display:none }
+  .field select[data-program] { width:100%; min-width:0; font-weight:500; cursor:pointer; text-overflow:ellipsis }
+  .field select[data-program]:focus { border-color:#e47913 }
+  .field .rupiah { position:relative; display:flex; align-items:center }
+  .field .rupiah span { position:absolute; left:12px; color:#7a4a21; font-weight:700; pointer-events:none }
+  .field .rupiah input { padding-left:39px; font-variant-numeric:tabular-nums }
+}

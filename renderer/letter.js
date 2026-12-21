@@ -21,6 +21,37 @@ function inWords(n) {
   }
 }
 
+const programNames = new Set(Object.values(programs).flat());
+function programPicker(item,i) {
+  const custom = item.programMode === 'custom' || (item.name && !programNames.has(item.name));
+  const groups = Object.entries(programs).map(([category,names]) =>
+    `<optgroup label="${esc(category)}">${names.map(name =>
+      `<option ${!custom && name===item.name?'selected':''}>${esc(name)}</option>`).join('')}</optgroup>`).join('');
+  return `<label class="field wide"><span>Program pelatihan</span>
+    <select data-program="${i}">
+      <option value="">Pilih program dari silabus</option>
+      <option value="custom" ${custom?'selected':''}>Custom — ketik sendiri</option>
+      ${groups}
+    </select></label>
+    <label class="field wide custom-program" ${custom?'':'hidden'}><span>Nama program</span>
+      <input data-item="${i}" data-item-field="name" placeholder="Ketik nama program" value="${custom?esc(item.name):''}">
+    </label>`;
+}
+
+document.addEventListener('change', ({target}) => {
+  if (!target.matches('select[data-program]') || page !== 'edit') return;
+  const doc = state.docs.find(d=>d.id===activeId);
+  const item = doc.items[Number(target.dataset.program)];
+  const custom = target.value === 'custom';
+  const field = target.closest('label').nextElementSibling;
+  const input = field.querySelector('input');
+  item.programMode = custom ? 'custom' : '';
+  item.name = custom ? input.value : target.value;
+  field.hidden = !custom;
+  edit(doc);
+  if (custom) input.focus();
+});
+
 function letterEditor(doc) {
   const quote = doc.type === 'quote';
   const field = (key, label, options) => control(key,label,doc[key],options);
@@ -29,7 +60,7 @@ function letterEditor(doc) {
       const cell = (key,label,options) => control(key,label,item[key],options,i);
       return `<div class="item"><div class="item-top"><strong>${quote?'Program':'Item'} ${i+1}</strong>
         ${doc.items.length>1 ? button('Hapus','remove-item','trash','',i) : ''}</div><div class="form-grid">
-        ${cell('name',quote?'Program Training':'Description')}
+        ${quote ? programPicker(item,i) : cell('name','Description')}
         ${cell('qty','Qty',{decimal:true})}
         ${quote ? cell('duration','Duration',{placeholder:'3 Days'})+cell('schedule','Date',{placeholder:'TBA'})+cell('time','Time',{placeholder:'09.00-16.00'}) : ''}
         ${cell('price','Harga satuan (Rp)',{decimal:true})}</div></div>`;
@@ -88,7 +119,19 @@ function letterPreview(doc) {
       const y = single ? 349.6 : center + 3.6;
       const size = single ? 11 : 9.5;
       text(76.6,y,12,item.name && (i+1)+'.');
-      text(98.4,y,108,item.name,11);
+      measure.font = '11px Calibri';
+      const words = item.name.trim().split(/\s+/);
+      if (words.length > 1 && measure.measureText(item.name).width > 108) {
+        const widths = words.map(word=>measure.measureText(word).width);
+        const space = measure.measureText(' ').width;
+        const half = widths.reduce((sum,w)=>sum+w+space,0)/2;
+        let split = 1, left = widths[0]+space;
+        while (split < words.length-1 && left+(widths[split]+space)/2 < half) {
+          left += widths[split++]+space;
+        }
+        const lines = [words.slice(0,split).join(' '),words.slice(split).join(' ')];
+        lines.forEach((line,j)=>text(94,center-2.3+j*10.8,112,line,single?11:9.5));
+      } else text(98.4,y,108,item.name,11);
       text(223,y,41,item.duration,11);
       text(272.9,single ? 349.2 : center-2.3,92,'Date: '+(item.schedule||'-'),size);
       text(273.8,single ? 362.7 : center+8.2,91,'Time: '+(item.time||'-'),size);
