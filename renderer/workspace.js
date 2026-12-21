@@ -115,6 +115,7 @@ function showDocuments(view) {
     proof.innerHTML = sheetPreview(preview(documentContent(doc, state.company)), 'Perbesar dokumen', 'clip') +
       `<div class="record-actions">
         ${button('Edit', 'open', 'edit', 'dark', doc.id)}
+        ${invoiceButton(doc)}
         ${button('Duplikat', 'duplicate', 'copy', 'quiet', doc.id)}
         ${button('Hapus', 'delete', 'trash', 'quiet remove', doc.id)}
       </div>`;

@@ -415,7 +415,10 @@
   .desk .proof { min-width: 0; gap: clamp(25px,4.8vh,59px); }
   .desk .sheets { width: min(29vw,39vh,490px); }
   .archive .sheets { width: min(27vw,34vh,440px); }
-  .record-actions { margin-top: -2.6vh; gap: 4px; }
+  .record-actions { margin-top: -2.6vh; gap: 4px; flex-wrap:wrap; justify-content:center; }
+  .editor-heading .editor-actions { flex-wrap:wrap; }
+  .editor-actions .invoice-action, .record-actions .invoice-action { background:var(--brand); color:var(--ink); border-color:var(--brand); }
+  .editor-actions .invoice-action:hover, .record-actions .invoice-action:hover { background:var(--ink); color:white; border-color:var(--ink); }
   .record-actions .btn { min-height: 42px; padding: 0 16px; font-size: 15px; }
   .archive-art { position: relative; width: min(34vw,55vh); aspect-ratio: 1; }
   .archive-art img { position: absolute; filter: drop-shadow(0 16px 14px #39271826); transition: transform .55s; }

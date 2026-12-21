@@ -27,6 +27,10 @@ npm run build:win
 
 Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kemas seluruh folder menjadi ZIP. Build saat ini tanpa tanda tangan digital.
 
+## Membuat Invoice dari Penawaran
+
+Buka Penawaran atau pilih Penawaran di menu Dokumen, lalu klik **Buat Invoice**. Setiap klik membuat draf Invoice baru dengan nama penerima, perusahaan, program, jumlah, dan harga satuan dari Penawaran. Perubahan di Invoice tidak mengubah Penawaran. Isi nomor dan tanggal Invoice di tab Detail, lalu periksa tab Rincian sebelum ekspor. Diskon dan pajak dari format lama tidak ikut disalin.
+
 ## Program dan harga
 
 Di tab **Program** pada Surat Penawaran atau **Rincian** pada Invoice, pilih nama pelatihan dari daftar atau pilih **Custom** untuk mengetik sendiri. Daftar di renderer/programs.js disalin dari [silabus Rainusa](https://rainusa.net/silabus) dan bisa dipakai tanpa internet. Perubahan situs perlu disalin ulang ke daftar lokal.
