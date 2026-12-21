@@ -1,5 +1,15 @@
 'use strict';
 
+// Only explicit training durations from the syllabus. Exam prerequisites are excluded.
+const trainingDays = new Map([
+  ['Fortigate', 3],
+  ['MikroTik MTCNA', 3],
+  ['MikroTik MTCRE', 2],
+  ['MikroTik MTCNA + MTCRE (Combo)', 5],
+  ['ISO 9001:2026 Awareness', 2],
+  ['ISO 14001:2026 Awareness', 2],
+]);
+
 // Offline catalogue from https://rainusa.net/silabus
 const programs = {
   "CompTIA": [

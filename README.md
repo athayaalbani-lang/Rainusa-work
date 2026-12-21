@@ -29,7 +29,9 @@ Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kem
 
 ## Program dan harga
 
-Di tab **Program** pada Surat Penawaran, pilih nama pelatihan dari daftar atau pilih **Custom** untuk mengetik sendiri. Daftar di renderer/programs.js disalin dari [silabus Rainusa](https://rainusa.net/silabus) dan bisa dipakai tanpa internet. Perubahan situs perlu disalin ulang ke daftar lokal.
+Di tab **Program** pada Surat Penawaran atau **Rincian** pada Invoice, pilih nama pelatihan dari daftar atau pilih **Custom** untuk mengetik sendiri. Daftar di renderer/programs.js disalin dari [silabus Rainusa](https://rainusa.net/silabus) dan bisa dipakai tanpa internet. Perubahan situs perlu disalin ulang ke daftar lokal.
+
+Untuk penawaran, memilih program mengisi durasi jika silabus menyebutkannya. Durasi dapat diedit dan disimpan dalam draf. Memilih program lain mengganti durasi sesuai program baru atau mengosongkannya jika belum tersedia. Untuk Custom, isi durasi secara manual.
 
 Harga satuan pada penawaran dan invoice sudah memiliki awalan Rp. Ketik angka tanpa titik atau tempel nominal seperti Rp 3.500.000. Pemisah ribuan muncul saat keluar dari kolom.
 

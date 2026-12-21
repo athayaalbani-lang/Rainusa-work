@@ -45,6 +45,13 @@ document.addEventListener('change', ({target}) => {
   const custom = target.value === 'custom';
   const field = target.closest('label').nextElementSibling;
   const input = field.querySelector('input');
+  if (doc.type === 'quote') {
+    const days = trainingDays.get(target.value);
+    const duration = target.closest('.item').querySelector('[data-item-field="duration"]');
+    item.duration = days ? days+' Days' : '';
+    duration.value = item.duration;
+    duration.placeholder = days ? 'Sesuai silabus' : 'Isi manual';
+  }
   item.programMode = custom ? 'custom' : '';
   item.name = custom ? input.value : target.value;
   field.hidden = !custom;
@@ -60,9 +67,9 @@ function letterEditor(doc) {
       const cell = (key,label,options) => control(key,label,item[key],options,i);
       return `<div class="item"><div class="item-top"><strong>${quote?'Program':'Item'} ${i+1}</strong>
         ${doc.items.length>1 ? button('Hapus','remove-item','trash','',i) : ''}</div><div class="form-grid">
-        ${quote ? programPicker(item,i) : cell('name','Description')}
+        ${programPicker(item,i)}
         ${cell('qty','Qty',{decimal:true})}
-        ${quote ? cell('duration','Duration',{placeholder:'3 Days'})+cell('schedule','Date',{placeholder:'TBA'})+cell('time','Time',{placeholder:'09.00-16.00'}) : ''}
+        ${quote ? cell('duration','Durasi',{placeholder:trainingDays.has(item.name) && item.programMode !== 'custom' ? 'Sesuai silabus' : 'Isi manual'})+cell('schedule','Date',{placeholder:'TBA'})+cell('time','Time',{placeholder:'09.00-16.00'}) : ''}
         ${cell('price','Harga satuan (Rp)',{decimal:true})}</div></div>`;
     }).join('');
     return `<div class="item-list">${rows}</div>`+(doc.items.length < (quote?2:8) ? button('Tambah item','add-item','plus','add-item') : '');
