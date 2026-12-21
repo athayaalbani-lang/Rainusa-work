@@ -15,7 +15,7 @@ const stamp = () => new Date().toISOString();
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const isType = type => typeof type === 'string' && Object.hasOwn(templates, type);
 let storageMessage = '';
-let state = { company: { ...companyDefaults }, docs: [] };
+let state = { company: { ...companyDefaults }, docs: [], counters: {quote:0,invoice:0} };
 let page = 'home';
 let activeId = '';
 let tab = 'detail';
@@ -24,9 +24,42 @@ let filter = '';
 let search = '';
 let toastTimer;
 
+const romanMonths = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+
+function documentNumber(type, sequence, date) {
+  const [year, month] = date.split('-');
+  const prefix = type === 'quote' ? 'Q'+sequence : String(sequence).padStart(3,'0');
+  return prefix+'/RNI/'+romanMonths[Number(month)-1]+'/'+year;
+}
+
+function readSequence(doc) {
+  const match = /^(Q?)(\d+)\/RNI\/([IVX]+)\/\d{4}$/i.exec(doc.number.trim());
+  if (!match || Boolean(match[1]) !== (doc.type === 'quote') || !romanMonths.includes(match[3].toUpperCase())) return 0;
+  return Number.isSafeInteger(Number(match[2])) ? Number(match[2]) : 0;
+}
+
+// Preserve the last issued numbers even after documents are deleted or restored.
+function mergeCounters(saved, docs) {
+  for (const type of ['quote','invoice']) {
+    const last = saved?.[type];
+    if (Number.isSafeInteger(last)) state.counters[type] = Math.max(state.counters[type],last);
+    for (const doc of docs) {
+      if (doc.type === type) state.counters[type] = Math.max(state.counters[type], readSequence(doc));
+    }
+  }
+}
+
+function issueNumber(doc) {
+  mergeCounters(null, state.docs);
+  doc.date = today();
+  doc.number = documentNumber(doc.type, ++state.counters[doc.type], doc.date);
+  doc.autoNumber = true;
+}
+
 function normalizeDoc(raw, id) {
   const doc = { id, type: raw.type, status: raw.status === 'ready' ? 'ready' : 'draft', updated: typeof raw.updated === 'string' && Number.isFinite(Date.parse(raw.updated)) ? raw.updated : stamp() };
   for (const field of docFields) doc[field] = typeof raw[field] === 'string' ? raw[field] : '';
+  doc.autoNumber = raw.autoNumber === true && readSequence(doc) > 0;
   // Keep extra rows on reload, duplicate and import. Only restore rows present in the backup.
   if (isLetterForm(doc) && doc.type === 'quote') {
     const requested = Number(doc.participants);
@@ -46,6 +79,7 @@ try {
   if (raw && Array.isArray(raw.docs)) {
     for (const field of Object.keys(companyDefaults)) if (typeof raw.company?.[field] === 'string') state.company[field] = raw.company[field];
     state.docs = raw.docs.filter(doc => doc && isType(doc.type) && typeof doc.id === 'string').map(doc => normalizeDoc(doc, doc.id));
+    mergeCounters(raw.counters, state.docs);
   }
 } catch { storageMessage = 'Penyimpanan lokal tidak dapat dibaca'; }
 
@@ -86,6 +120,7 @@ function createDoc(type, source = null) {
     if (source.items.length) form.items = source.items.map(({ name, programMode, qty, price }) =>
       ({ name, programMode, qty, price }));
   }
+  issueNumber(form);
   const doc = normalizeDoc(form, uid());
   state.docs.unshift(doc);
   save();
@@ -93,7 +128,7 @@ function createDoc(type, source = null) {
   if (source) {
     const message = amount(source.discount) || amount(source.tax)
       ? 'Diskon dan pajak penawaran lama belum termasuk. Periksa harga Invoice.'
-      : 'Draf Invoice dibuat. Isi nomor dan tanggal Invoice.';
+      : 'Draf Invoice '+doc.number+' dibuat.';
     toast(storageMessage || message);
   }
 }
@@ -203,6 +238,17 @@ document.addEventListener('focusout', ({target}) => {
   if (target.dataset.itemField === 'price' && target.value) target.value = number(amount(target.value));
 });
 
+document.addEventListener('change', ({target}) => {
+  if (page !== 'edit' || target.dataset.doc !== 'number') return;
+  const doc = state.docs.find(d=>d.id===activeId);
+  if (!doc) return;
+  mergeCounters(null,[doc]);
+  save();
+  if (doc.number.trim() && state.docs.some(d=>d.id!==doc.id && d.type===doc.type && d.number.trim().toUpperCase()===doc.number.trim().toUpperCase())) {
+    toast('Nomor ini sudah dipakai. Periksa kembali nomor dokumen.');
+  }
+});
+
 document.addEventListener('input', event => {
   const input = event.target;
   if (page !== 'edit') return;
@@ -213,7 +259,15 @@ document.addEventListener('input', event => {
       if (amount(input.value) > 100) input.value = '100';
     }
     doc[input.dataset.doc] = input.value;
-    if (input.dataset.doc === 'number') $('editor-number').textContent = input.value || 'Tanpa nomor';
+    if (input.dataset.doc === 'number') {
+      doc.autoNumber = false;
+      $('editor-number').textContent = input.value || 'Tanpa nomor';
+    }
+    if (input.dataset.doc === 'date' && doc.date && doc.autoNumber) {
+      doc.number = documentNumber(doc.type, readSequence(doc), doc.date);
+      $('view').querySelector('[data-doc="number"]').value = doc.number;
+      $('editor-number').textContent = doc.number;
+    }
   } else if (input.dataset.item) {
     const field = input.dataset.itemField;
     if (field === 'price') {
@@ -244,6 +298,7 @@ document.addEventListener('click', event => {
     const source = state.docs.find(entry => entry.id === value);
     if (!source) return;
     const copy = normalizeDoc({ ...source, number: `${source.number || templates[source.type].code} (salinan)`, updated: stamp(), status: 'draft' }, uid());
+    if (isLetterForm(copy)) issueNumber(copy);
     state.docs.unshift(copy); save(); openDoc(copy.id); toast('Salinan draf dibuat.');
   } else if (action === 'delete') {
     const confirm = $('confirm');
@@ -318,6 +373,7 @@ $('import-file').addEventListener('change', async event => {
       profileDraft = null;
       for (const field of Object.keys(companyDefaults)) if (typeof raw.company[field] === 'string') state.company[field] = raw.company[field];
     }
+    mergeCounters(raw.counters,docs);
     state.docs.push(...docs); save(); render(); toast(storageMessage || `${docs.length} dokumen ditambahkan dari cadangan.`);
   } catch { toast('File tidak dapat diimpor. Pilih cadangan JSON dari Studio Dokumen.'); }
 });

@@ -27,9 +27,15 @@ npm run build:win
 
 Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kemas seluruh folder menjadi ZIP. Build saat ini tanpa tanda tangan digital.
 
+## Nomor dan tanggal
+
+Draf baru, duplikat, dan Invoice dari Penawaran memakai tanggal lokal perangkat. Nomor otomatis mengikuti pola Q1/RNI/IV/2026 atau 001/RNI/IV/2026. Bulan Romawi dan tahun mengikuti perubahan tanggal sampai nomor diedit manual.
+
+Urutan Penawaran dan Invoice terpisah dan terus naik pada perangkat ini, termasuk saat tahun berganti. Draf yang dihapus tidak membebaskan nomor. Saat nomor awal resmi tersedia, masukkan nomor lengkap pada draf pertama. Nomor berikutnya melanjutkan angka tertinggi dalam format yang sama, termasuk dari cadangan yang diimpor. Periksa nomor sebelum mengirim dokumen karena tiap perangkat memiliki urutan sendiri.
+
 ## Membuat Invoice dari Penawaran
 
-Buka Penawaran atau pilih Penawaran di menu Dokumen, lalu klik **Buat Invoice**. Setiap klik membuat draf Invoice baru dengan nama penerima, perusahaan, program, jumlah, dan harga satuan dari Penawaran. Perubahan di Invoice tidak mengubah Penawaran. Isi nomor dan tanggal Invoice di tab Detail, lalu periksa tab Rincian sebelum ekspor. Diskon dan pajak dari format lama tidak ikut disalin.
+Buka Penawaran atau pilih Penawaran di menu Dokumen, lalu klik **Buat Invoice**. Setiap klik membuat draf Invoice baru dengan nama penerima, perusahaan, program, jumlah, dan harga satuan dari Penawaran. Perubahan di Invoice tidak mengubah Penawaran. Periksa nomor dan tanggal Invoice di tab Detail, lalu periksa tab Rincian sebelum ekspor. Diskon dan pajak dari format lama tidak ikut disalin.
 
 ## Program dan harga
 
