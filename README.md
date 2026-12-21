@@ -29,7 +29,7 @@ Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kem
 
 ## Format resmi
 
-Template memakai koordinat Letter 612 × 792 pt. Skrip prepare.py menghapus data transaksi dari kedua referensi dan menghasilkan tiga latar SVG. renderer/letter.js mengatur isian, perhitungan, dan posisi teks. Penawaran menampung dua program dan delapan peserta, invoice hingga delapan item. Isian kosong tampil sebagai tanda hubung. Ubah isi di aplikasi sebelum mengekspor. Word memakai gambar halaman untuk menjaga posisi elemen.
+Template memakai koordinat Letter 612 × 792 pt. Skrip prepare.py menghapus data transaksi dari kedua referensi dan menghasilkan tiga latar SVG. renderer/letter.js mengatur isian, perhitungan, dan posisi teks. Setiap item memiliki baris sendiri. Penawaran menampung dua program dan invoice hingga delapan item. Tabel peserta mulai dengan dua baris. Klik **Tambah peserta** untuk menambah satu baris hingga delapan peserta. Isian kosong tampil sebagai tanda hubung. Ubah isi di aplikasi sebelum mengekspor. Word memakai gambar halaman untuk menjaga posisi elemen.
 
 Profil dan draf disimpan di data aplikasi Windows untuk akun yang sedang aktif. Cadangan JSON dapat berisi data internal perusahaan. Simpan cadangan di lokasi yang sesuai.
 

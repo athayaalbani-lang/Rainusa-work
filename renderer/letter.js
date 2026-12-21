@@ -4,6 +4,12 @@
 const isLetterForm = doc => doc.layout === 'rni1' && ['quote','invoice'].includes(doc.type);
 const emptyItem = () => ({ ...itemDefaults, qty: '' });
 const blankForm = type => ({ type, layout:'rni1', items:[emptyItem()] });
+const participantKeys = ['person','position','department'];
+const participantEdges = [421.15,443.71,466.15,488.59,510.91,533.5,555.94,578.38];
+function participantCount(doc) {
+  const filled = participantEdges.findLastIndex((_,i)=>participantKeys.some(k=>doc[k+i]));
+  return Math.min(participantEdges.length, Math.max(2,filled+1,parseInt(doc.participants,10)||0));
+}
 
 function inWords(n) {
   const names = 'Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen'.split(' ');
@@ -31,9 +37,12 @@ function letterEditor(doc) {
     return `<div class="item-list">${rows}</div>`+(doc.items.length < (quote?2:8) ? button('Tambah item','add-item','plus','add-item') : '');
   }
   if (tab === 'notes') {
+    const count = participantCount(doc);
     return '<h3>Persetujuan pelanggan</h3><div class="form-grid">'+field('approver','Name')+field('job','Title')+field('approved','Date',{type:'date'})+
-      '</div><h3 class="form-divider">Daftar peserta</h3>'+Array.from({length:8},(_,i) =>
-        `<details class="trainee"><summary>Peserta ${i+1}</summary><div class="form-grid">${field('person'+i,'Nama')+field('position'+i,'Jabatan')+field('department'+i,'Departemen')}</div></details>`).join('');
+      '</div><h3 class="form-divider">Daftar peserta</h3>'+Array.from({length:count},(_,i) =>
+        `<details class="trainee" open><summary>Peserta ${i+1}</summary><div class="form-grid">${field('person'+i,'Nama')+field('position'+i,'Jabatan')+field('department'+i,'Departemen')}</div>
+        ${count>2 ? button('Hapus peserta','remove-person','trash','',i) : ''}</details>`).join('')+
+      (count<participantEdges.length ? button('Tambah peserta','add-person','plus','add-item') : '<p>Delapan baris peserta sudah terpakai.</p>');
   }
   return '<h3>'+(quote?'Quotation':'Invoice')+'</h3><div class="form-grid">'+
     field('number','Nomor dokumen')+field('date','Tanggal',{type:'date'})+
@@ -47,6 +56,15 @@ function letterPreview(doc) {
   const quote = doc.type === 'quote';
   const pages = [];
   let layer = '';
+  // Keep the printed table's outer edges and footer fixed on the Letter page.
+  function itemRows(left, top, right, bottom, draw) {
+    const height = (bottom - top) / Math.max(1, doc.items.length);
+    doc.items.forEach((item, i) => {
+      const y = top + i * height;
+      if (i) layer += `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="black" stroke-width="0.48"/>`;
+      draw(item, i, y + height / 2);
+    });
+  }
   function text(x,y,width,value,size=12,style='',anchor='start') {
     if (!value) value = '-';
     const weight = style.includes('b') ? 'bold' : 'normal';
@@ -65,14 +83,15 @@ function letterPreview(doc) {
     text(67,140.9,350,'Quot. No: '+(doc.number||'-'));
     text(89.3,170.3,440,doc.clientContact);
     text(90,185.1,440,doc.client);
-    doc.items.forEach((item,i) => {
-      const y = doc.items.length===1 ? 349.6 : 337.3+i*26.5;
-      const size = doc.items.length===1 ? 11 : 9.5;
+    itemRows(69,325.13,572.5,379.39,(item,i,center) => {
+      const single = doc.items.length === 1;
+      const y = single ? 349.6 : center + 3.6;
+      const size = single ? 11 : 9.5;
       text(76.6,y,12,item.name && (i+1)+'.');
       text(98.4,y,108,item.name,11);
       text(223,y,41,item.duration,11);
-      text(272.9,y-.4,92,'Date: '+(item.schedule||'-'),size);
-      text(273.8,y+13.1,91,'Time: '+(item.time||'-'),size);
+      text(272.9,single ? 349.2 : center-2.3,92,'Date: '+(item.schedule||'-'),size);
+      text(273.8,single ? 362.7 : center+8.2,91,'Time: '+(item.time||'-'),size);
       text(375.5,y,66,item.price && 'Rp. '+number(amount(item.price)),11);
       text(470.4,y,44,item.qty,11,'','middle');
       text(505.9,y,64,item.qty && item.price && 'Rp. '+number(lineTotal(item)),11);
@@ -83,9 +102,13 @@ function letterPreview(doc) {
     if(doc.approver) text(158.5,260.6,350,doc.approver);
     if(doc.job) text(158.5,282.4,350,doc.job);
     if(doc.approved) text(158.5,304.1,350,doc.approved && formatDate(doc.approved));
-    for(let i=0;i<8;i++) {
+    const count = participantCount(doc);
+    // Hide only the unused ruled area of the original eight-row form.
+    const edge = participantEdges[count-1];
+    if (count < participantEdges.length) layer += `<rect x="58" y="${edge}" width="484" height="${579-edge}" fill="white"/>`;
+    for(let i=0;i<count;i++) {
       const y=413+i*22.45;
-      const row=['person','position','department'].map(k=>doc[k+i]);
+      const row=participantKeys.map(k=>doc[k+i]);
       if (!row.some(Boolean)) continue;
       text(72,y,14,String(i+1));
       text(95,y,188,row[0]); text(294,y,117,row[1]); text(421,y,114,row[2]);
@@ -98,8 +121,8 @@ function letterPreview(doc) {
     text(454.1,193.1,120,day);
     text(454,207.7,120,doc.reference);
     text(454,222.4,120,doc.pr);
-    doc.items.forEach((item,i)=>{
-      const y=299.8+i*16;
+    itemRows(83.5,273.65,575.5,420.19,(item,i,center)=>{
+      const y = doc.items.length === 1 ? 299.8 : center + 3.8;
       text(104.8,y,33,item.name && String(i+1),12,'','middle');
       text(131.2,y,180,item.name);
       text(343,y,52,item.qty,12,'','middle');

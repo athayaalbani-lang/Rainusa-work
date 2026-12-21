@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const key = 'rainusa-studio-v1';
 const companyDefaults = { name: 'PT Rainusa', address: '', email: '', phone: '', signature: '', role: '' };
 const itemDefaults = { duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
-const docFields = ['layout','pr','approver','job','approved',
+const docFields = ['layout','pr','approver','job','approved','participants',
   ...Array.from({length:8}, (_,i)=>['person'+i,'position'+i,'department'+i]).flat(),
   'number', 'date', 'client', 'address', 'clientContact', 'notes', 'signature', 'role', 'discount', 'tax', ...Object.keys(fields)];
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
@@ -210,6 +210,23 @@ document.addEventListener('click', event => {
     confirm.showModal();
   } else if (action === 'tab') { tab = value; render(); $('view').querySelector('[aria-current="true"]')?.focus(); }
   else if (action === 'mobile-preview') { mobilePreview = !mobilePreview; render(); }
+  else if (action === 'add-person' || action === 'remove-person') {
+    const count = participantCount(doc);
+    const adding = action === 'add-person';
+    if (adding) {
+      if (count >= participantEdges.length) return;
+      doc.participants = String(count+1);
+    } else {
+      if (count <= 2) return;
+      for (const key of participantKeys) {
+        for (let i=Number(value); i<count-1; i++) doc[key+i]=doc[key+(i+1)];
+        doc[key+(count-1)]='';
+      }
+      doc.participants = String(count-1);
+    }
+    edit(doc); render();
+    if (adding) $('view').querySelector(`[data-doc="person${count}"]`)?.focus();
+  }
   else if (action === 'add-item' || action === 'remove-item') {
     if (action === 'add-item') doc.items.push(isLetterForm(doc) ? emptyItem() : { ...itemDefaults });
     else doc.items.splice(Number(value), 1);
