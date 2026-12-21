@@ -45,9 +45,14 @@ document.addEventListener('change', ({target}) => {
   const custom = target.value === 'custom';
   const field = target.closest('label').nextElementSibling;
   const input = field.querySelector('input');
+  // Apply defaults only when choosing a program, never on draft load or re-render.
+  const row = target.closest('.item');
+  const fee = trainingFees.get(target.value);
+  item.price = fee === undefined ? '' : String(fee);
+  row.querySelector('[data-item-field="price"]').value = fee === undefined ? '' : number(fee);
   if (doc.type === 'quote') {
     const days = trainingDays.get(target.value);
-    const duration = target.closest('.item').querySelector('[data-item-field="duration"]');
+    const duration = row.querySelector('[data-item-field="duration"]');
     item.duration = days ? days+' Days' : '';
     duration.value = item.duration;
     duration.placeholder = days ? 'Sesuai silabus' : 'Isi manual';

@@ -1,5 +1,12 @@
 'use strict';
 
+// Published training fee per pack in IDR. Missing fees require manual entry.
+const trainingFees = new Map([
+  ['MikroTik MTCNA', 3500000],
+  ['MikroTik MTCRE', 2500000],
+  ['MikroTik MTCNA + MTCRE (Combo)', 5000000],
+]);
+
 // Only explicit training durations from the syllabus. Exam prerequisites are excluded.
 const trainingDays = new Map([
   ['Fortigate', 3],
