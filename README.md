@@ -31,13 +31,13 @@ Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kem
 
 Di tab **Program** pada Surat Penawaran atau **Rincian** pada Invoice, pilih nama pelatihan dari daftar atau pilih **Custom** untuk mengetik sendiri. Daftar di renderer/programs.js disalin dari [silabus Rainusa](https://rainusa.net/silabus) dan bisa dipakai tanpa internet. Perubahan situs perlu disalin ulang ke daftar lokal.
 
-Untuk penawaran, memilih program mengisi durasi jika silabus menyebutkannya. Durasi dapat diedit dan disimpan dalam draf. Memilih program lain mengganti durasi sesuai program baru atau mengosongkannya jika belum tersedia. Untuk Custom, isi durasi secara manual.
+Untuk penawaran, memilih program mengisi durasi dan jam pelatihan (WIB) jika tercantum di silabus. Keduanya dapat diedit dan disimpan dalam draf. Memilih program lain mengganti kedua isian sesuai silabus atau mengosongkannya jika belum tersedia. Untuk Custom, isi keduanya secara manual.
 
 Harga satuan pada penawaran dan invoice mengikuti tarif per paket dari silabus saat program dipilih. Harga bisa diedit dan tersimpan di draf. Memilih program lain mengganti harga atau mengosongkannya jika tarif belum tersedia. Untuk Custom, isi harga secara manual. Kolom harga sudah memiliki awalan Rp. Ketik angka tanpa titik atau tempel nominal seperti Rp 3.500.000. Pemisah ribuan muncul saat keluar dari kolom.
 
 ## Format resmi
 
-Template memakai koordinat Letter 612 × 792 pt. Skrip prepare.py menghapus data transaksi dari kedua referensi dan menghasilkan tiga latar SVG. renderer/letter.js mengatur isian, perhitungan, dan posisi teks. Setiap item memiliki baris sendiri. Penawaran menampung dua program dan invoice hingga delapan item. Tabel peserta mulai dengan dua baris. Klik **Tambah peserta** untuk menambah satu baris hingga delapan peserta. Isian kosong tampil sebagai tanda hubung. Ubah isi di aplikasi sebelum mengekspor. Word memakai gambar halaman untuk menjaga posisi elemen.
+Template memakai koordinat Letter 612 × 792 pt. Skrip prepare.py menghapus data transaksi dari kedua referensi dan menghasilkan tiga latar SVG. renderer/letter.js mengatur isian, perhitungan, dan posisi teks. Setiap item memiliki baris sendiri. Penawaran memakai halaman lanjutan setelah dua program. Tabel peserta dimulai dengan dua baris dan berlanjut ke halaman baru setelah delapan peserta. Invoice memuat delapan item per halaman. Total seluruh item dan tanda tangan ada di halaman terakhir Invoice. Isian kosong tampil sebagai tanda hubung. Ubah isi di aplikasi sebelum mengekspor. Word memakai gambar halaman untuk menjaga posisi elemen.
 
 Profil dan draf disimpan di data aplikasi Windows untuk akun yang sedang aktif. Cadangan JSON dapat berisi data internal perusahaan. Simpan cadangan di lokasi yang sesuai.
 

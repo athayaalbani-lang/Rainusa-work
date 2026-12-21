@@ -27,6 +27,16 @@ let toastTimer;
 function normalizeDoc(raw, id) {
   const doc = { id, type: raw.type, status: raw.status === 'ready' ? 'ready' : 'draft', updated: typeof raw.updated === 'string' && Number.isFinite(Date.parse(raw.updated)) ? raw.updated : stamp() };
   for (const field of docFields) doc[field] = typeof raw[field] === 'string' ? raw[field] : '';
+  // Keep extra rows on reload, duplicate and import. Only restore rows present in the backup.
+  if (isLetterForm(doc) && doc.type === 'quote') {
+    const requested = Number(doc.participants);
+    let count = 8;
+    while (count < requested && participantKeys.some(key=>typeof raw[key+count] === 'string')) {
+      for (const key of participantKeys) doc[key+count] = typeof raw[key+count] === 'string' ? raw[key+count] : '';
+      count++;
+    }
+    doc.participants = String(Number.isInteger(requested) ? Math.max(2,Math.min(count,requested)) : 2);
+  }
   doc.items = Array.isArray(raw.items) ? raw.items.filter(item => item && typeof item === 'object').map(item => Object.fromEntries(Object.keys(itemDefaults).map(field => [field, typeof item[field] === 'string' ? item[field] : itemDefaults[field]]))) : [];
   return doc;
 }
@@ -113,7 +123,7 @@ function editor(doc) {
   const textFields = template.fields.filter(name => fields[name].multiline);
   const templateControl = name => control(name, name === 'due' && doc.type === 'quote' ? 'Berlaku sampai' : fields[name].label, doc[name], fields[name]);
   const content = official ? letterEditor(doc) : tab === 'items' ? itemEditor(doc, template) : tab === 'notes' ? `<div class="form-grid">${textFields.map(templateControl).join('')}${control('notes', 'Catatan tambahan', doc.notes, { multiline: true })}${control('signature', 'Nama penandatangan', doc.signature)}${control('role', 'Jabatan', doc.role)}</div>` : `<h3>Informasi dokumen</h3><div class="form-grid">${control('number', 'Nomor dokumen', doc.number)}${control('date', 'Tanggal dokumen', doc.date, { type: 'date' })}${primaryFields.map(templateControl).join('')}</div><h3 class="form-divider">Informasi penerima</h3><div class="form-grid">${control('client', 'Nama penerima / perusahaan', doc.client, { placeholder: 'Nama penerima' })}${control('clientContact', 'Email / telepon', doc.clientContact)}${control('address', 'Alamat penerima', doc.address, { multiline: true })}</div>`;
-  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>${official ? (doc.type==='quote'?'Letter · 2 halaman':'Letter · 1 halaman') : 'A4'}</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
+  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>${official ? 'Letter · '+letterPageCount(doc)+' halaman' : 'A4'}</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
 }
 
 function render() {
@@ -228,13 +238,13 @@ document.addEventListener('click', event => {
     const count = participantCount(doc);
     const adding = action === 'add-person';
     if (adding) {
-      if (count >= participantEdges.length) return;
+      for (const key of participantKeys) doc[key+count]='';
       doc.participants = String(count+1);
     } else {
       if (count <= 2) return;
       for (const key of participantKeys) {
         for (let i=Number(value); i<count-1; i++) doc[key+i]=doc[key+(i+1)];
-        doc[key+(count-1)]='';
+        delete doc[key+(count-1)];
       }
       doc.participants = String(count-1);
     }

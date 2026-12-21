@@ -1,5 +1,15 @@
 'use strict';
 
+// Local training times (WIB), formatted for the English quotation.
+const trainingTimes = new Map([
+  ['Fortigate', '09.00-16.00'],
+  ['MikroTik MTCNA', '09.00-16.00'],
+  ['MikroTik MTCRE', '09.00-16.00'],
+  ['MikroTik MTCNA + MTCRE (Combo)', '09.00-16.00'],
+  ['ISO 9001:2026 Awareness', '09.00-16.30'],
+  ['ISO 14001:2026 Awareness', 'Day 1: 09.00-16.30 / Day 2: 09.00-16.00'],
+]);
+
 // Published training fee per pack in IDR. Missing fees require manual entry.
 const trainingFees = new Map([
   ['MikroTik MTCNA', 3500000],

@@ -8,7 +8,16 @@ const participantKeys = ['person','position','department'];
 const participantEdges = [421.15,443.71,466.15,488.59,510.91,533.5,555.94,578.38];
 function participantCount(doc) {
   const filled = participantEdges.findLastIndex((_,i)=>participantKeys.some(k=>doc[k+i]));
-  return Math.min(participantEdges.length, Math.max(2,filled+1,parseInt(doc.participants,10)||0));
+  return Math.max(2,filled+1,Number(doc.participants)||0);
+}
+
+const programsPerExtraPage = 13;
+const peoplePerExtraPage = 20;
+const invoiceRows = 8;
+function letterPageCount(doc) {
+  if (doc.type === 'invoice') return Math.max(1, Math.ceil(doc.items.length/invoiceRows));
+  return 2 + Math.ceil(Math.max(0,doc.items.length-2)/programsPerExtraPage)
+    + Math.ceil(Math.max(0,participantCount(doc)-participantEdges.length)/peoplePerExtraPage);
 }
 
 function inWords(n) {
@@ -56,6 +65,8 @@ document.addEventListener('change', ({target}) => {
     item.duration = days ? days+' Days' : '';
     duration.value = item.duration;
     duration.placeholder = days ? 'Sesuai silabus' : 'Isi manual';
+    item.time = trainingTimes.get(target.value) || '';
+    row.querySelector('[data-item-field="time"]').value = item.time;
   }
   item.programMode = custom ? 'custom' : '';
   item.name = custom ? input.value : target.value;
@@ -74,10 +85,10 @@ function letterEditor(doc) {
         ${doc.items.length>1 ? button('Hapus','remove-item','trash','',i) : ''}</div><div class="form-grid">
         ${programPicker(item,i)}
         ${cell('qty','Qty',{decimal:true})}
-        ${quote ? cell('duration','Durasi',{placeholder:trainingDays.has(item.name) && item.programMode !== 'custom' ? 'Sesuai silabus' : 'Isi manual'})+cell('schedule','Date',{placeholder:'TBA'})+cell('time','Time',{placeholder:'09.00-16.00'}) : ''}
+        ${quote ? cell('duration','Durasi',{placeholder:trainingDays.has(item.name) && item.programMode !== 'custom' ? 'Sesuai silabus' : 'Isi manual'})+cell('schedule','Date',{placeholder:'TBA'})+cell('time','Time (WIB)',{placeholder:'Isi manual'}) : ''}
         ${cell('price','Harga satuan (Rp)',{decimal:true})}</div></div>`;
     }).join('');
-    return `<div class="item-list">${rows}</div>`+(doc.items.length < (quote?2:8) ? button('Tambah item','add-item','plus','add-item') : '');
+    return `<div class="item-list">${rows}</div>`+button('Tambah item','add-item','plus','add-item');
   }
   if (tab === 'notes') {
     const count = participantCount(doc);
@@ -85,7 +96,7 @@ function letterEditor(doc) {
       '</div><h3 class="form-divider">Daftar peserta</h3>'+Array.from({length:count},(_,i) =>
         `<details class="trainee" open><summary>Peserta ${i+1}</summary><div class="form-grid">${field('person'+i,'Nama')+field('position'+i,'Jabatan')+field('department'+i,'Departemen')}</div>
         ${count>2 ? button('Hapus peserta','remove-person','trash','',i) : ''}</details>`).join('')+
-      (count<participantEdges.length ? button('Tambah peserta','add-person','plus','add-item') : '<p>Delapan baris peserta sudah terpakai.</p>');
+      button('Tambah peserta','add-person','plus','add-item');
   }
   return '<h3>'+(quote?'Quotation':'Invoice')+'</h3><div class="form-grid">'+
     field('number','Nomor dokumen')+field('date','Tanggal',{type:'date'})+
@@ -100,9 +111,9 @@ function letterPreview(doc) {
   const pages = [];
   let layer = '';
   // Keep the printed table's outer edges and footer fixed on the Letter page.
-  function itemRows(left, top, right, bottom, draw) {
-    const height = (bottom - top) / Math.max(1, doc.items.length);
-    doc.items.forEach((item, i) => {
+  function itemRows(items, left, top, right, bottom, draw) {
+    const height = (bottom - top) / Math.max(1, items.length);
+    items.forEach((item, i) => {
       const y = top + i * height;
       if (i) layer += `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="black" stroke-width="0.48"/>`;
       draw(item, i, y + height / 2);
@@ -120,13 +131,33 @@ function letterPreview(doc) {
     pages.push(`<article class="paper rni"><img alt="" src="assets/${name}.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" font-family="Calibri" fill="black">${layer}</svg></article>`);
     layer = '';
   }
+  const pageCount = letterPageCount(doc);
+  function continuation(title, edges, labels, rows, height) {
+    // Use the original header and footer while replacing the body with a ruled table.
+    layer += '<rect x="0" y="103" width="612" height="563" fill="white"/>';
+    text(68,129,300,title,14,'b');
+    text(550,129,180,doc.number,12,'b','end');
+    text(68,150,480,doc.client);
+    const left = edges[0], right = edges.at(-1);
+    const top = 168, first = top+21, bottom = first+rows*height;
+    layer += `<rect x="${left}" y="${top}" width="${right-left}" height="21" fill="#ddd"/>`;
+    const rule = (x,y,endX,endY) => {
+      layer += `<path d="M${x} ${y} L${endX} ${endY}" stroke="black" stroke-width=".48"/>`;
+    };
+    for (const x of edges) rule(x,top,x,bottom);
+    rule(left,top,right,top);
+    for(let j=0;j<=rows;j++) rule(left,first+j*height,right,first+j*height);
+    labels.forEach((label,j)=>text((edges[j]+edges[j+1])/2,top+14,edges[j+1]-edges[j]-4,label,11,'b','middle'));
+    text(552,653,100,(pages.length+1)+' / '+pageCount,10,'','end');
+    return first+height/2;
+  }
   const day = doc.date ? (quote ? new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric'}).format(new Date(doc.date+'T12:00:00')) : formatDate(doc.date)) : '';
   if (quote) {
     text(67,123.1,300,'Batam, '+(day||'-'));
     text(67,140.9,350,'Quot. No: '+(doc.number||'-'));
     text(89.3,170.3,440,doc.clientContact);
     text(90,185.1,440,doc.client);
-    itemRows(69,325.13,572.5,379.39,(item,i,center) => {
+    function programRow(item,i,center) {
       const single = doc.items.length === 1;
       const y = single ? 349.6 : center + 3.6;
       const size = single ? 11 : 9.5;
@@ -145,13 +176,30 @@ function letterPreview(doc) {
         lines.forEach((line,j)=>text(94,center-2.3+j*10.8,112,line,single?11:9.5));
       } else text(98.4,y,108,item.name,11);
       text(223,y,41,item.duration,11);
-      text(272.9,single ? 349.2 : center-2.3,92,'Date: '+(item.schedule||'-'),size);
-      text(273.8,single ? 362.7 : center+8.2,91,'Time: '+(item.time||'-'),size);
+      const times = item.time.split(' / ');
+      if (times.length === 2) {
+        const start = single ? center-9 : center-6;
+        text(273,start,91,'Date: '+(item.schedule||'-'),single?10:8);
+        text(273,start+8,91,times[0],single?10:8);
+        text(273,start+16,91,times[1],single?10:8);
+      } else {
+        text(272.9,single ? 349.2 : center-2.3,92,'Date: '+(item.schedule||'-'),size);
+        text(273.8,single ? 362.7 : center+8.2,91,'Time: '+(item.time||'-'),size);
+      }
       text(375.5,y,66,item.price && 'Rp. '+number(amount(item.price)),11);
       text(470.4,y,44,item.qty,11,'','middle');
       text(505.9,y,64,item.qty && item.price && 'Rp. '+number(lineTotal(item)),11);
-    });
+    }
+    itemRows(doc.items.slice(0,2),69,325.13,572.5,379.39,programRow);
+    if(doc.items.length>2) text(572,393,200,'Continued on next page',9,'i','end');
     sheet('quotation');
+    for(let offset=2;offset<doc.items.length;offset+=programsPerExtraPage) {
+      const items = doc.items.slice(offset,offset+programsPerExtraPage);
+      const start = continuation('QUOTATION · PROGRAMS',[69,90,210,266,367,444,494,572.5],
+        ['No','Program Training','Duration','Date & Time','Price','Qty','Total'],items.length,34);
+      items.forEach((item,j)=>programRow(item,offset+j,start+j*34));
+      sheet('quotation');
+    }
     text(158.5,155.1,230,day);
     text(193.1,231.7,354,'Agree & Approved for and behalf of '+(doc.client||'-'),12,'b');
     if(doc.approver) text(158.5,260.6,350,doc.approver);
@@ -161,35 +209,51 @@ function letterPreview(doc) {
     // Hide only the unused ruled area of the original eight-row form.
     const edge = participantEdges[count-1];
     if (count < participantEdges.length) layer += `<rect x="58" y="${edge}" width="484" height="${579-edge}" fill="white"/>`;
-    for(let i=0;i<count;i++) {
-      const y=413+i*22.45;
+    function participantRow(i,y) {
       const row=participantKeys.map(k=>doc[k+i]);
-      if (!row.some(Boolean)) continue;
+      if (!row.some(Boolean)) return;
       text(72,y,14,String(i+1));
       text(95,y,188,row[0]); text(294,y,117,row[1]); text(421,y,114,row[2]);
     }
+    for(let i=0;i<Math.min(count,participantEdges.length);i++) participantRow(i,413+i*22.45);
     sheet('approval');
+    for(let offset=participantEdges.length;offset<count;offset+=peoplePerExtraPage) {
+      const rows = Math.min(peoplePerExtraPage,count-offset);
+      const start = continuation('LIST PARTICIPANT / TRAINEE',[59.76,89.9,288.4,416,540.6],
+        ['No','Participant / Trainee Name','Designation','Department'],rows,22.45);
+      for(let j=0;j<rows;j++) participantRow(offset+j,start+3.6+j*22.45);
+      sheet('quotation');
+    }
   } else {
-    text(120.5,178.5,247,doc.clientContact);
-    text(121.4,193.1,246,doc.client,11.5);
-    text(454.6,178.5,119,doc.number,12,'b');
-    text(454.1,193.1,120,day);
-    text(454,207.7,120,doc.reference);
-    text(454,222.4,120,doc.pr);
-    itemRows(83.5,273.65,575.5,420.19,(item,i,center)=>{
-      const y = doc.items.length === 1 ? 299.8 : center + 3.8;
-      text(104.8,y,33,item.name && String(i+1),12,'','middle');
-      text(131.2,y,180,item.name);
-      text(343,y,52,item.qty,12,'','middle');
-      text(387.3,y,86,item.price && 'Rp.'+number(amount(item.price))+',-');
-      text(489.8,y,83,item.qty && item.price && 'Rp.'+number(lineTotal(item))+',-');
-    });
-    const complete = doc.items.length && doc.items.every(i=>i.qty && i.price);
-    const total = totals(doc).total;
-    text(489.6,435.3,83,complete && 'Rp. '+number(total)+',-',12,'b');
-    const cents = Math.round(total*100)%100;
-    text(89.4,454.6,480,complete ? '(Said: '+inWords(Math.floor(total))+' Rupiahs'+(cents?' and '+inWords(cents)+' Sen':'')+')' : '(Said: -)',12,'bi');
-    sheet('billing');
+    for(let offset=0;offset<Math.max(1,doc.items.length);offset+=invoiceRows) {
+      text(120.5,178.5,247,doc.clientContact);
+      text(121.4,193.1,246,doc.client,11.5);
+      text(454.6,178.5,119,doc.number,12,'b');
+      text(454.1,193.1,120,day);
+      text(454,207.7,120,doc.reference);
+      text(454,222.4,120,doc.pr);
+      itemRows(doc.items.slice(offset,offset+invoiceRows),83.5,273.65,575.5,420.19,(item,i,center)=>{
+        const y = doc.items.length === 1 ? 299.8 : center + 3.8;
+        text(104.8,y,33,item.name && String(offset+i+1),12,'','middle');
+        text(131.2,y,180,item.name);
+        text(343,y,52,item.qty,12,'','middle');
+        text(387.3,y,86,item.price && 'Rp.'+number(amount(item.price))+',-');
+        text(489.8,y,83,item.qty && item.price && 'Rp.'+number(lineTotal(item))+',-');
+      });
+      if(pageCount>1) text(575,247,100,(pages.length+1)+' / '+pageCount,10,'','end');
+      if(offset+invoiceRows < doc.items.length) {
+        layer += '<rect x="0" y="420.43" width="612" height="280" fill="white"/>';
+        text(575,438,250,'Continued on next page',11,'i','end');
+        sheet('billing');
+        continue;
+      }
+      const complete = doc.items.length && doc.items.every(i=>i.qty && i.price);
+      const total = totals(doc).total;
+      text(489.6,435.3,83,complete && 'Rp. '+number(total)+',-',12,'b');
+      const cents = Math.round(total*100)%100;
+      text(89.4,454.6,480,complete ? '(Said: '+inWords(Math.floor(total))+' Rupiahs'+(cents?' and '+inWords(cents)+' Sen':'')+')' : '(Said: -)',12,'bi');
+      sheet('billing');
+    }
   }
   return pages.join('');
 }
