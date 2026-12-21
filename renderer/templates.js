@@ -40,6 +40,7 @@ function totals(doc) {
 
 // Struktur yang sama dipakai oleh pratinjau, cetak PDF, dan ekspor Word.
 function documentContent(doc, company) {
+  if (isLetterForm(doc)) return {form:doc};
   const template = templates[doc.type];
   const extra = key => template.fields.includes(key) ? doc[key] : '';
   const sums = totals(doc);

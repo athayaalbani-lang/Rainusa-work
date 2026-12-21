@@ -6,8 +6,10 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const $ = id => document.getElementById(id);
 const key = 'rainusa-studio-v1';
 const companyDefaults = { name: 'PT Rainusa', address: '', email: '', phone: '', signature: '', role: '' };
-const itemDefaults = { name: '', qty: '1', unit: '', price: '' };
-const docFields = ['number', 'date', 'client', 'address', 'clientContact', 'notes', 'signature', 'role', 'discount', 'tax', ...Object.keys(fields)];
+const itemDefaults = { duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
+const docFields = ['layout','pr','approver','job','approved',
+  ...Array.from({length:8}, (_,i)=>['person'+i,'position'+i,'department'+i]).flat(),
+  'number', 'date', 'client', 'address', 'clientContact', 'notes', 'signature', 'role', 'discount', 'tax', ...Object.keys(fields)];
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
 const stamp = () => new Date().toISOString();
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -59,13 +61,9 @@ function button(label, action, symbol = '', className = '', value = '') {
   return `<button type="button" class="btn ${className}" data-action="${action}" data-value="${esc(value)}">${symbol ? icon(symbol) : ''}${label}</button>`;
 }
 
-function createDoc(type, example = false) {
-  const date = today();
-  const [year, month] = date.split('-');
-  const prefix = `${templates[type].code}/${year}/${month}/`;
-  const highest = state.docs.reduce((max, doc) => doc.number.startsWith(prefix) ? Math.max(max, Number(doc.number.slice(prefix.length)) || 0) : max, 0);
-  const doc = normalizeDoc({ type, date, number: `${prefix}${String(highest + 1).padStart(3, '0')}`, signature: state.company.signature, role: state.company.role, items: templates[type].items ? [{ ...itemDefaults }] : [] }, uid());
-  if (example) Object.assign(doc, { client: 'PT Contoh Nusantara', address: 'Jl. Melati No. 12\nJakarta Selatan', subject: 'Penawaran pengadaan perlengkapan kantor', opening: 'Dengan hormat,\nBerikut kami sampaikan penawaran pengadaan perlengkapan kantor.', closing: 'Terima kasih atas perhatian dan kesempatan yang diberikan.', items: [{ name: 'Paket perlengkapan kantor', qty: '2', unit: 'paket', price: '350000' }, { name: 'Biaya pengiriman', qty: '1', unit: 'kali', price: '50000' }] });
+function createDoc(type) {
+  if (!['quote','invoice'].includes(type)) return;
+  const doc = normalizeDoc(blankForm(type), uid());
   state.docs.unshift(doc);
   save();
   openDoc(doc.id);
@@ -85,6 +83,7 @@ function navigate(target) {
 }
 
 function control(name, label, value, options = {}, scope = 'doc') {
+  if (page === 'edit' && !options.type && !options.placeholder) options = {...options,placeholder:'-'};
   const binding = Number.isInteger(scope) ? `data-item="${scope}" data-item-field="${name}"` : `data-${scope}="${name}"`;
   const attributes = `${binding}${options.placeholder ? ` placeholder="${esc(options.placeholder)}"` : ''}${options.decimal ? ' inputmode="decimal"' : ''}`;
   const input = options.multiline ? `<textarea ${attributes} rows="3">${esc(value)}</textarea>` : `<input type="${options.type || 'text'}" ${attributes} value="${esc(value)}">`;
@@ -96,6 +95,7 @@ function itemEditor(doc, template) {
 }
 
 function preview(content) {
+  if (content.form) return letterPreview(content.form);
   const safe = esc;
   return `<article class="paper"><div class="paper-company"><div class="paper-mark">${safe(content.company.replace(/^PT\s+/i, '').charAt(0).toUpperCase())}</div><div><strong>${safe(content.company)}</strong>${content.contact ? `<div class="lines muted">${safe(content.contact)}</div>` : ''}</div></div><div class="paper-heading"><h2>${safe(content.title)}</h2><div>${safe(content.number || '—')}</div></div><div class="paper-info"><div><small>${safe(content.recipientLabel)}</small><strong>${safe(content.recipient)}</strong><div class="lines">${safe(content.recipientDetails)}</div></div><dl>${content.meta.map(([label, value]) => `<div><dt>${safe(label)}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl></div>${content.subject ? `<p><strong>Perihal</strong><br>${safe(content.subject)}</p>` : ''}${content.opening ? `<p class="lines">${safe(content.opening)}</p>` : ''}${content.headers.length ? `<table class="paper-table"><thead><tr>${content.headers.map(cell => `<th>${safe(cell)}</th>`).join('')}</tr></thead><tbody>${content.rows.map(row => `<tr>${row.map(cell => `<td>${safe(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}${content.sums.length ? `<dl class="sums">${content.sums.map(([label, value]) => `<div><dt>${safe(label)}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : ''}${[['Catatan', content.notes], ['Informasi pembayaran', content.payment], ['', content.closing]].map(([label, value]) => value ? `<div class="paper-note">${label ? `<strong>${label}</strong>` : ''}<div class="lines">${safe(value)}</div></div>` : '').join('')}<div class="signatures"><div class="signature">${content.acknowledgement ? '<span>Diserahkan oleh</span>' : '<span>Hormat kami,</span>'}<strong>${safe(content.signature || '________________')}</strong><span>${safe(content.role || content.company)}</span></div>${content.acknowledgement ? '<div class="signature"><span>Diterima oleh</span><strong>________________</strong></div>' : ''}</div></article>`;
 }
@@ -106,12 +106,13 @@ function updatePreview(doc) {
 
 function editor(doc) {
   const template = templates[doc.type];
-  const tabs = [['detail', 'Detail dokumen'], ...(template.items ? [['items', 'Daftar item']] : []), ['notes', 'Catatan & tanda tangan']];
+  const official = isLetterForm(doc);
+  const tabs = official ? [['detail','Detail'],['items',doc.type==='quote'?'Program':'Rincian'],...(doc.type==='quote'?[['notes','Peserta']]:[])] : [['detail', 'Detail dokumen'], ...(template.items ? [['items', 'Daftar item']] : []), ['notes', 'Catatan & tanda tangan']];
   const primaryFields = template.fields.filter(name => !fields[name].multiline);
   const textFields = template.fields.filter(name => fields[name].multiline);
   const templateControl = name => control(name, name === 'due' && doc.type === 'quote' ? 'Berlaku sampai' : fields[name].label, doc[name], fields[name]);
-  const content = tab === 'items' ? itemEditor(doc, template) : tab === 'notes' ? `<div class="form-grid">${textFields.map(templateControl).join('')}${control('notes', 'Catatan tambahan', doc.notes, { multiline: true })}${control('signature', 'Nama penandatangan', doc.signature)}${control('role', 'Jabatan', doc.role)}</div>` : `<h3>Informasi dokumen</h3><div class="form-grid">${control('number', 'Nomor dokumen', doc.number)}${control('date', 'Tanggal dokumen', doc.date, { type: 'date' })}${primaryFields.map(templateControl).join('')}</div><h3 class="form-divider">Informasi penerima</h3><div class="form-grid">${control('client', 'Nama penerima / perusahaan', doc.client, { placeholder: 'Nama penerima' })}${control('clientContact', 'Email / telepon', doc.clientContact)}${control('address', 'Alamat penerima', doc.address, { multiline: true })}</div>`;
-  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>A4</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
+  const content = official ? letterEditor(doc) : tab === 'items' ? itemEditor(doc, template) : tab === 'notes' ? `<div class="form-grid">${textFields.map(templateControl).join('')}${control('notes', 'Catatan tambahan', doc.notes, { multiline: true })}${control('signature', 'Nama penandatangan', doc.signature)}${control('role', 'Jabatan', doc.role)}</div>` : `<h3>Informasi dokumen</h3><div class="form-grid">${control('number', 'Nomor dokumen', doc.number)}${control('date', 'Tanggal dokumen', doc.date, { type: 'date' })}${primaryFields.map(templateControl).join('')}</div><h3 class="form-divider">Informasi penerima</h3><div class="form-grid">${control('client', 'Nama penerima / perusahaan', doc.client, { placeholder: 'Nama penerima' })}${control('clientContact', 'Email / telepon', doc.clientContact)}${control('address', 'Alamat penerima', doc.address, { multiline: true })}</div>`;
+  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>${official ? (doc.type==='quote'?'Letter · 2 halaman':'Letter · 1 halaman') : 'A4'}</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
 }
 
 function render() {
@@ -210,13 +211,15 @@ document.addEventListener('click', event => {
   } else if (action === 'tab') { tab = value; render(); $('view').querySelector('[aria-current="true"]')?.focus(); }
   else if (action === 'mobile-preview') { mobilePreview = !mobilePreview; render(); }
   else if (action === 'add-item' || action === 'remove-item') {
-    if (action === 'add-item') doc.items.push({ ...itemDefaults });
+    if (action === 'add-item') doc.items.push(isLetterForm(doc) ? emptyItem() : { ...itemDefaults });
     else doc.items.splice(Number(value), 1);
     edit(doc); render();
     if (action === 'add-item') $('view').querySelector(`[data-item="${doc.items.length - 1}"][data-item-field="name"]`)?.focus();
   } else if (action === 'status') {
     if (doc.status === 'draft' && ![doc.number, doc.client, doc.date].every(value => value.trim())) { tab = 'detail'; mobilePreview = false; render(); toast('Isi nomor, tanggal, dan penerima sebelum menandai siap.'); return; }
     doc.status = doc.status === 'ready' ? 'draft' : 'ready'; edit(doc); render();
+  } else if (['word','pdf'].includes(action) && isLetterForm(doc)) {
+    if (!savingFile) void exportForm(doc,action);
   } else if (action === 'word') {
     if (!savingFile) void saveFile(`${fileName(doc)}.docx`, 'docx', buildWord(documentContent(doc, state.company)));
   } else if (action === 'pdf') {

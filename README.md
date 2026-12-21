@@ -1,10 +1,10 @@
 # Rainusa Studio Dokumen
 
-Aplikasi desktop Windows untuk membuat invoice, surat penawaran, surat jalan, dan surat umum. Ekstrak ZIP sekali ke folder tetap, lalu buka **Rainusa Studio Dokumen.exe** di dalamnya. Simpan seluruh isi folder bersama agar aplikasi bisa langsung berjalan saat dibuka. Untuk akses cepat, buat pintasan ke file EXE tersebut.
+Aplikasi desktop Windows untuk membuat invoice dan surat penawaran. Ekstrak ZIP sekali ke folder tetap, lalu buka **Rainusa Studio Dokumen.exe** di dalamnya. Simpan seluruh isi folder bersama agar aplikasi bisa langsung berjalan saat dibuka. Untuk akses cepat, buat pintasan ke file EXE tersebut.
 
-1. Layar pembuka beralih otomatis ke beranda. Klik **Lewati** untuk langsung masuk. Klik tombol pengaturan di kanan atas, isi identitas perusahaan, lalu klik **Simpan profil**.
+1. Layar pembuka beralih otomatis ke beranda. Klik **Lewati** untuk langsung masuk. Template resmi memakai kop dan tanda tangan bawaan. Profil berlaku untuk format lama.
 2. Pilih jenis dokumen di halaman **Template**. Klik **Lihat contoh** untuk memperbesar lembar contoh. Tekan **Esc** untuk kembali. Klik tombol oranye untuk membuat draf kosong dari template yang dipilih. Aplikasi menyimpan isian secara otomatis.
-3. Klik **Word** untuk DOCX atau **Simpan PDF** untuk PDF A4. Pilih nama dan folder tujuan di dialog Windows.
+3. Klik **Word** untuk DOCX atau **Simpan PDF** untuk PDF Letter. Pilih nama dan folder tujuan di dialog Windows.
 4. Gunakan **Ekspor cadangan** dan **Impor cadangan** untuk memindahkan dokumen antarperangkat atau dari versi awal berbasis browser. Impor menambahkan salinan dokumen dan mengisi profil bila masih memakai pengaturan bawaan.
 
 Di beranda, klik lembar invoice untuk membuat tagihan, klip untuk memilih template, atau folder untuk membuka dokumen tersimpan. Seret objek untuk menggesernya. Pintasan di kanan bawah membuka dokumen terakhir yang diperbarui.
@@ -15,9 +15,11 @@ Di **Pengaturan**, perubahan pada **Profil** dan **Penandatangan** langsung terl
 
 ## Pengembangan
 
-Jalankan perintah ini di Windows dengan Node.js 22.12 atau lebih baru.
+Siapkan Node.js 22.12 atau lebih baru dan Python. Berkas resmi bersifat internal. Gunakan pasangan PDF referensi Rainusa yang sesuai di luar repositori. Periksa hasil pengosongan setiap bidang sebelum membagikan aplikasi. Jangan unggah PDF, SVG hasil konversi, atau paket aplikasi bertanda tangan ke repositori publik.
 
 ```powershell
+python -m pip install pymupdf
+python prepare.py "lokasi/penawaran.pdf" "lokasi/invoice.pdf"
 npm ci
 npm start
 npm run build:win
@@ -25,11 +27,9 @@ npm run build:win
 
 Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kemas seluruh folder menjadi ZIP. Build saat ini tanpa tanda tangan digital.
 
-## Menyesuaikan format resmi
+## Format resmi
 
-- `renderer/templates.js` menentukan jenis dokumen, daftar isian, dan struktur konten untuk semua keluaran.
-- Fungsi `preview` di `renderer/app.js` serta aturan `.paper` dan `@media print` di `renderer/style.css` mengatur tampilan pratinjau dan PDF.
-- Fungsi `buildWord` di `renderer/word.js` mengatur dokumen Word. Periksa kop, margin, tabel, dan tanda tangan pada kedua jenis file setelah templat resmi diterapkan.
+Template memakai koordinat Letter 612 × 792 pt. Skrip prepare.py menghapus data transaksi dari kedua referensi dan menghasilkan tiga latar SVG. renderer/letter.js mengatur isian, perhitungan, dan posisi teks. Penawaran menampung dua program dan delapan peserta, invoice hingga delapan item. Isian kosong tampil sebagai tanda hubung. Ubah isi di aplikasi sebelum mengekspor. Word memakai gambar halaman untuk menjaga posisi elemen.
 
 Profil dan draf disimpan di data aplikasi Windows untuk akun yang sedang aktif. Cadangan JSON dapat berisi data internal perusahaan. Simpan cadangan di lokasi yang sesuai.
 

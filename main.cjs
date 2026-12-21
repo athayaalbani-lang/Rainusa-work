@@ -12,6 +12,8 @@ const assetTypes = new Map([
   ['/studio.css', 'text/css'],
   ['/workspace.js', 'text/javascript'],
   ['/studio.js', 'text/javascript'],
+  ['/letter.js', 'text/javascript'],
+  ...['approval','quotation','billing'].map(name => ['/assets/'+name+'.svg','image/svg+xml']),
   ['/app.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
   ['/word.js', 'text/javascript'],
@@ -40,7 +42,7 @@ async function serveRenderer(request) {
   const body = await readFile(path.join(__dirname, 'renderer', url.pathname.slice(1)));
   return new Response(body, { headers: {
     'Content-Type': type.startsWith('text/') ? `${type}; charset=utf-8` : type,
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'",
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'",
   } });
 }
 

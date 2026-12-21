@@ -54,7 +54,7 @@ function showDocuments(view) {
       <div class="find-docs">
         <label>${icon('search')}<input type="search" id="search" aria-label="Cari dokumen" placeholder="Cari nomor atau penerima" value="${esc(search)}"></label>
         <select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>
-          ${Object.entries(templates).map(([type,t]) => `<option value="${type}" ${filter === type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+          ${Object.entries(templates).filter(([type])=>['invoice','quote'].includes(type) || state.docs.some(doc=>doc.type===type)).map(([type,t]) => `<option value="${type}" ${filter === type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
         </select>
       </div>
       <div id="records"></div>`}

@@ -3,6 +3,7 @@
 let selectedTemplate = 'invoice';
 
 function templateExample(type, company = state.company) {
+  if (['invoice','quote'].includes(type)) return letterPreview(normalizeDoc(blankForm(type),'preview'));
   const date = today();
   const [year, month] = date.split('-');
   const closing = 'Terima kasih atas perhatian dan kerja sama Bapak dan Ibu.';
@@ -39,7 +40,7 @@ function templateExample(type, company = state.company) {
 }
 
 function showTemplates(view) {
-  const options = Object.entries(templates).map(([type, template]) => `
+  const options = Object.entries(templates).filter(([type])=>['invoice','quote'].includes(type)).map(([type, template]) => `
     <label class="format-row">
       <input type="radio" name="format" value="${type}" ${type === selectedTemplate ? 'checked' : ''}>
       <span>${esc(template.name)}</span>${icon('arrow')}

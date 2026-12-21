@@ -15,7 +15,7 @@ function wordZip(files) {
   let centralSize = 0;
   for (const [path, source] of Object.entries(files)) {
     const name = wordEncoder.encode(path);
-    const data = wordEncoder.encode(source);
+    const data = source instanceof Uint8Array ? source : wordEncoder.encode(source);
     let crc = 0xffffffff;
     for (const byte of data) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
     crc ^= 0xffffffff;
