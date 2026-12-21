@@ -503,3 +503,21 @@
   .field .rupiah span { position:absolute; left:12px; color:#7a4a21; font-weight:700; pointer-events:none }
   .field .rupiah input { padding-left:39px; font-variant-numeric:tabular-nums }
 }
+
+@media screen {
+  .preferences .desk-tabs { flex-wrap:wrap; column-gap:clamp(12px,2vw,34px) }
+  #number-form small { color:#a34200; font-size:14px }
+  #number-form small:empty {display:none}
+  #number-form input[aria-invalid=true] {border-color:#b23522}
+  .number-proof {
+    position:relative; width:min(100%,480px); padding:clamp(24px,3vw,48px);
+    background:white; border-top:5px solid var(--brand);
+    box-shadow:0 18px 38px #33271715,0 1px 5px #33271715;
+    text-align:left; animation:lift .3s ease-out;
+  }
+  .number-proof img {position:absolute; width:21%; top:-9%; right:3%; transform:rotate(12deg)}
+  .number-proof h2 {font-size:clamp(19px,1.85vw,29px); margin:0 0 1.3em; letter-spacing:-.04em}
+  .number-proof div {padding:1em 0; color:var(--muted); border-top:1px solid #dedbd2}
+  .number-proof strong {display:block; color:var(--ink); font-size:clamp(20px,2.1vw,32px); margin-top:4px; letter-spacing:-.04em; overflow-wrap:anywhere}
+  .number-proof p {color:var(--muted); font-size:14px; margin:1em 0 0}
+}

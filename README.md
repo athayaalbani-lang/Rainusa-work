@@ -31,7 +31,7 @@ Hasil build Windows 64-bit berada di `dist/win-unpacked/`. Untuk distribusi, kem
 
 Draf baru, duplikat, dan Invoice dari Penawaran memakai tanggal lokal perangkat. Nomor otomatis mengikuti pola Q1/RNI/IV/2026 atau 001/RNI/IV/2026. Bulan Romawi dan tahun mengikuti perubahan tanggal sampai nomor diedit manual.
 
-Urutan Penawaran dan Invoice terpisah dan terus naik pada perangkat ini, termasuk saat tahun berganti. Draf yang dihapus tidak membebaskan nomor. Saat nomor awal resmi tersedia, masukkan nomor lengkap pada draf pertama. Nomor berikutnya melanjutkan angka tertinggi dalam format yang sama, termasuk dari cadangan yang diimpor. Periksa nomor sebelum mengirim dokumen karena tiap perangkat memiliki urutan sendiri.
+Urutan Penawaran dan Invoice terpisah dan terus naik pada perangkat ini, termasuk saat tahun berganti. Draf yang dihapus tidak membebaskan nomor. Buka **Pengaturan → Nomor**. Masukkan nomor terakhir perusahaan untuk setiap jenis dokumen, misalnya Q35 dan 025 atau nomor lengkap. Pratinjau menunjukkan urutan berikutnya sesuai tanggal perangkat. Klik **Simpan nomor**. Mengatur angka yang lebih rendah akan memundurkan urutan. Aplikasi melewati angka yang sudah dipakai dokumen tersimpan. Nomor lama tidak berubah. Impor cadangan dapat menaikkan urutan. Periksa nomor sebelum mengirim dokumen karena tiap perangkat memiliki urutan sendiri.
 
 ## Membuat Invoice dari Penawaran
 

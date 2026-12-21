@@ -49,10 +49,17 @@ function mergeCounters(saved, docs) {
   }
 }
 
+function nextSequence(type, last) {
+  const used = new Set(state.docs.filter(d=>d.type===type).map(readSequence));
+  let next = last+1;
+  while (used.has(next)) next++;
+  return next;
+}
+
 function issueNumber(doc) {
-  mergeCounters(null, state.docs);
   doc.date = today();
-  doc.number = documentNumber(doc.type, ++state.counters[doc.type], doc.date);
+  state.counters[doc.type] = nextSequence(doc.type,state.counters[doc.type]);
+  doc.number = documentNumber(doc.type, state.counters[doc.type], doc.date);
   doc.autoNumber = true;
 }
 
@@ -79,7 +86,12 @@ try {
   if (raw && Array.isArray(raw.docs)) {
     for (const field of Object.keys(companyDefaults)) if (typeof raw.company?.[field] === 'string') state.company[field] = raw.company[field];
     state.docs = raw.docs.filter(doc => doc && isType(doc.type) && typeof doc.id === 'string').map(doc => normalizeDoc(doc, doc.id));
-    mergeCounters(raw.counters, state.docs);
+    // An explicit adjustment may be lower than old test documents.
+    mergeCounters(null, state.docs);
+    for (const type of ['quote','invoice']) {
+      const saved = raw.counters?.[type];
+      if (Number.isSafeInteger(saved) && saved >= 0) state.counters[type] = saved;
+    }
   }
 } catch { storageMessage = 'Penyimpanan lokal tidak dapat dibaca'; }
 

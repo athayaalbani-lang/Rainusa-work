@@ -146,9 +146,54 @@ function profileExample() {
   return templateExample('letter', profileDraft);
 }
 
+const numberLabels = {quote:'Penawaran', invoice:'Invoice'};
+
+function numberSettings(view) {
+  const form = view.querySelector('#number-form');
+  const types = Object.keys(numberLabels);
+  const values = {};
+  function refresh() {
+    let changed = false;
+    let valid = true;
+    for (const type of types) {
+      const input = form.elements.namedItem(type);
+      const raw = input.value.trim().toUpperCase();
+      const digits = type === 'quote' ? raw.replace(/^Q/,'') : raw;
+      const last = /^\d+$/.test(digits) ? Number(digits) : readSequence({type,number:raw}) || NaN;
+      const ok = Number.isSafeInteger(last) && last < Number.MAX_SAFE_INTEGER;
+      const next = ok ? nextSequence(type,last) : null;
+      values[type] = last;
+      valid &&= ok;
+      changed ||= last !== state.counters[type];
+      input.setAttribute('aria-invalid',String(!ok));
+      $('next-'+type).textContent = ok ? documentNumber(type,next,today()) : '—';
+      $('hint-'+type).textContent = !ok ? 'Masukkan angka bulat mulai dari 0 atau nomor lengkap sesuai format.'
+        : next > last+1 ? 'Nomor yang sudah dipakai akan dilewati.'
+        : last < state.counters[type] ? 'Urutan akan dimundurkan dari '+state.counters[type]+'.' : '';
+    }
+    form.querySelector('[type=submit]').disabled = !valid || !changed;
+    form.querySelector('[type=reset]').hidden = !changed;
+  }
+  form.oninput = refresh;
+  form.onreset = () => queueMicrotask(refresh);
+  form.onsubmit = event => {
+    event.preventDefault();
+    refresh();
+    if (form.querySelector('[type=submit]').disabled) return;
+    const previous = state.counters;
+    state.counters = {...values};
+    save();
+    if (storageMessage) state.counters = previous;
+    else showSettings(view);
+    toast(storageMessage || 'Nomor terakhir disimpan.');
+  };
+  refresh();
+}
+
 function showSettings(view) {
   profileDraft ??= { ...state.company };
-  const sections = [['company', 'Profil'], ['signature', 'Penandatangan'], ['backup', 'Cadangan']];
+  const sections = [['company', 'Profil'], ['signature', 'Penandatangan'], ['numbers','Nomor'], ['backup', 'Cadangan']];
+  const numbers = settingsSection === 'numbers';
   const backup = settingsSection === 'backup';
   const signature = settingsSection === 'signature';
   const field = (name, label, options = {}) => control(name, label, profileDraft[name], options, 'company');
@@ -168,20 +213,37 @@ function showSettings(view) {
       <div class="desk-tabs" role="group" aria-label="Bagian pengaturan">
         ${sections.map(([id, label]) => `<button data-section="${id}" aria-pressed="${settingsSection === id}">${label}</button>`).join('')}
       </div>
-      ${backup ? `<div class="transfer">
+      ${numbers ? `<form id="number-form">
+        <div class="identity-fields">
+          <p class="lead">Masukkan nomor terakhir yang dipakai perusahaan. Isi 0 untuk memulai dari 1.</p>
+          ${Object.entries(numberLabels).map(([type,label])=>`
+            <label class="field"><span>Nomor terakhir ${label}</span>
+            <input name="${type}" inputmode="numeric" autocomplete="off" value="${state.counters[type]}" aria-describedby="hint-${type}">
+            <small id="hint-${type}" role="status"></small></label>`).join('')}
+        </div>
+        <div class="desk-actions">
+          <button type="submit" class="btn primary">${icon('check')} Simpan nomor</button>
+          <button type="reset" class="btn quiet">Batalkan perubahan</button>
+        </div>
+      </form>` : backup ? `<div class="transfer">
         <h2>${state.docs.length} dokumen</h2>
         <p>Ekspor profil tersimpan dan semua dokumen ke satu file JSON.</p>
         ${button('Ekspor cadangan', 'backup', 'download', 'primary')}
         <p>Impor menambahkan salinan dokumen. Profil dari cadangan hanya digunakan bila profil saat ini masih bawaan.</p>
         ${button('Impor cadangan', 'import', 'folder')}
       </div>` : `<div class="identity-fields">${fields}</div>`}
-      <div class="desk-actions" id="profile-actions">
+      <div class="desk-actions" id="profile-actions" ${numbers?'hidden':''}>
         ${button('Simpan profil', 'profile', 'check', 'primary')}
         <button class="btn quiet" id="revert-profile">Batalkan perubahan</button>
       </div>
     </div>
     <div class="proof" id="profile-proof">
-      ${backup ? folderArt() : sheetPreview(profileExample(), 'Lihat contoh surat', 'seal')}
+      ${numbers ? `<section class="number-proof" aria-live="polite">
+        <img src="assets/clip.webp" alt="">
+        <h2>Nomor berikutnya</h2>
+        ${Object.entries(numberLabels).map(([type,label])=>`<div>${label}<strong id="next-${type}"></strong></div>`).join('')}
+        <p>Berlaku untuk dokumen baru di perangkat ini. Nomor dokumen lama tetap sama.</p>
+      </section>` : backup ? folderArt() : sheetPreview(profileExample(), 'Lihat contoh surat', 'seal')}
     </div>
   </section>`;
   const tabs = view.querySelector('.desk-tabs');
@@ -192,6 +254,7 @@ function showSettings(view) {
     showSettings(view);
     view.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   };
+  if (numbers) return numberSettings(view);
   function refreshActions() {
     const dirty = hasProfileChanges();
     $('revert-profile').hidden = !dirty;
