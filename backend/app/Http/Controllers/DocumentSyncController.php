@@ -15,6 +15,9 @@ class DocumentSyncController extends Controller
             && hash_equals($token, (string) $request->bearerToken()), 401);
 
         $data = $request->validate([
+            'session' => 'sometimes|required|string|alpha_dash:ascii|max:80',
+            'editor' => 'required_with:session|string|max:120',
+            'editing' => 'nullable|string|alpha_dash:ascii|max:100',
             'known' => 'present|array',
             'known.*' => 'integer|min:0',
             'changes' => 'present|array|max:50',
@@ -32,8 +35,16 @@ class DocumentSyncController extends Controller
             }
         }
 
+        $session = $data['session'] ?? null;
+        $editing = $session ? ($data['editing'] ?? null) : null;
+        $release = ['editor_session'=>null, 'editor_name'=>null, 'editor_until'=>null];
         // An atomic compare-and-swap keeps stale devices from replacing newer edits.
-        $accepted = DB::transaction(function () use ($changes) {
+        $accepted = DB::transaction(function () use ($changes, $session, $editing, $release, $data) {
+            if ($session) {
+                DB::table('documents')->where('editor_session', $session)
+                    ->when($editing, fn ($query) => $query->where('id', '!=', $editing))
+                    ->update($release);
+            }
             $accepted = [];
             foreach ($changes as $change) {
                 $id = $change['id'];
@@ -44,10 +55,19 @@ class DocumentSyncController extends Controller
                     'payload' => $doc === null ? null : json_encode($doc, JSON_THROW_ON_ERROR),
                     'updated_at' => now(),
                 ];
+                if ($doc === null) {
+                    $values += $release;
+                }
                 if ($rev === 0) {
                     $written = DB::table('documents')->insertOrIgnore($values + ['id'=>$id, 'created_at'=>now()]);
                 } else {
-                    $written = DB::table('documents')->where('id', $id)->where('revision', $rev)->update($values);
+                    $written = DB::table('documents')->where('id', $id)->where('revision', $rev)
+                        ->where(function ($query) use ($session) {
+                            $query->whereNull('editor_session')->orWhere('editor_until', '<=', now());
+                            if ($session) {
+                                $query->orWhere('editor_session', $session);
+                            }
+                        })->update($values);
                 }
                 if ($written) {
                     $accepted[$id] = $rev+1;
@@ -59,6 +79,13 @@ class DocumentSyncController extends Controller
                     }
                 }
             }
+            if ($editing) {
+                DB::table('documents')->where('id', $editing)->whereNotNull('payload')
+                    ->where(fn ($query) => $query->whereNull('editor_session')
+                        ->orWhere('editor_session', $session)->orWhere('editor_until', '<=', now()))
+                    ->update(['editor_session'=>$session, 'editor_name'=>$data['editor'],
+                        'editor_until'=>now()->addSeconds(45)]);
+            }
             return $accepted;
         }, 3);
 
@@ -68,7 +95,9 @@ class DocumentSyncController extends Controller
         $updates = DB::table('documents')->whereIn('id', $ids)->get()
             ->map(fn ($row) => ['id'=>$row->id, 'revision'=>(int) $row->revision,
                 'payload'=>json_decode($row->payload ?? 'null', true)]);
-        return response()->json(['accepted'=>(object) $accepted, 'updates'=>$updates])
+        $editors = DB::table('documents')->where('editor_until', '>', now())
+            ->where('editor_session', '!=', $session)->pluck('editor_name', 'id');
+        return response()->json(['editors'=>(object) $editors, 'accepted'=>(object) $accepted, 'updates'=>$updates])
             ->header('Cache-Control', 'no-store');
     }
 }

@@ -5,7 +5,36 @@ const syncState = { versions:Object.create(null), synced:Object.create(null), de
 let syncMessage = 'Tersimpan di perangkat';
 let syncing = false;
 let syncTimer;
-let deferredRemote = false;
+// Electron enforces one window per profile. Reopening it can reclaim its lease.
+const session = localStorage.getItem('editor-session') || crypto.randomUUID();
+localStorage.setItem('editor-session',session);
+const editorName = window.rainusaDesktop?.editor || 'Pengguna';
+let editors = {};
+let checkingId = '';
+let syncAgain = false;
+let lastSync = localStorage.getItem('last-sync');
+
+function syncLabel() {
+  return syncMessage + (lastSync ? ' · Terakhir '+new Date(lastSync).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '');
+}
+
+function refreshAccess() {
+  const card = document.querySelector('.editor-card');
+  if (!card) return;
+  const owner = editors[activeId];
+  const checking = checkingId === activeId;
+  card.inert = Boolean(owner || checking);
+  $('status-select').disabled = card.inert;
+  $('access').textContent = owner ? 'Hanya baca · Sedang diedit oleh '+owner :
+    checking ? 'Memeriksa akses…' : '';
+}
+
+function syncEditor() {
+  checkingId = page==='edit' && syncState.versions[activeId] && window.rainusaDesktop?.sync ? activeId : '';
+  refreshAccess();
+  if (syncing) syncAgain = true;
+  else syncNow();
+}
 
 function restoreSync(raw) {
   for (const key of Object.keys(syncState)) {
@@ -15,9 +44,12 @@ function restoreSync(raw) {
 
 function syncStatus(message) {
   syncMessage = message;
+  $('save-state').classList.toggle('busy',syncing);
+  $('save-state').classList.toggle('connected',message==='Tersinkron');
   const button = $('sync-status');
   if (button) {
-    button.textContent = message;
+    button.textContent = syncLabel();
+    button.classList.toggle('busy',syncing);
     button.disabled = syncing;
   }
   showSaveState();
@@ -43,7 +75,7 @@ function applySync(response,batch) {
   const {versions,synced,deleted} = syncState;
   let changed = false;
   let conflicts = false;
-  deferredRemote = false;
+  let reloadEditor = false;
   for (const change of batch) {
     const revision = response.accepted[change.id];
     if (!revision) continue;
@@ -64,11 +96,8 @@ function applySync(response,batch) {
       state.docs.push(copy);
       if (active) { activeId = copy.id; selectedId = copy.id; }
       conflicts = true;
-    } else if (active) {
-      // Never replace a focused form while the user is typing.
-      deferredRemote = true;
-      continue;
     }
+    if (active) reloadEditor = true;
     if (deleted[id] && payload) conflicts = true;
     delete deleted[id];
     versions[id] = revision;
@@ -85,6 +114,17 @@ function applySync(response,batch) {
     changed = true;
   }
   if (changed || Object.keys(response.accepted).length) save(false);
+  if (reloadEditor) {
+    const current = state.docs.find(d=>d.id===activeId);
+    if (current) {
+      beginSession(current);
+      render();
+    } else navigate('documents');
+  }
+  if (changed && page==='edit' && !reloadEditor) {
+    const doc = state.docs.find(d=>d.id===activeId);
+    if (doc) document.querySelector('.editor-heading .related').innerHTML = linksFor(doc);
+  }
   if (changed && page === 'documents' && !document.querySelector('.example-dialog[open]')) {
     const focus = document.activeElement?.id;
     const cursor = $('search')?.selectionStart;
@@ -101,14 +141,20 @@ function applySync(response,batch) {
 }
 
 async function syncNow() {
-  if (syncing || !window.rainusaDesktop?.sync || storageMessage) return;
+  if (syncing || !window.rainusaDesktop?.sync) return;
+  if (storageMessage) {
+    checkingId = '';
+    refreshAccess();
+    return;
+  }
+  const editing = page==='edit' ? activeId : null;
   syncing = true;
   clearTimeout(syncTimer);
-  const batch = structuredClone(pendingChanges().slice(0,50));
+  const batch = structuredClone(pendingChanges().filter(change=>!editors[change.id]).slice(0,50));
   let message;
   try {
-    if (batch.length) syncStatus('Menyinkronkan dokumen…');
-    const response = await window.rainusaDesktop.sync({known:syncState.versions,changes:batch});
+    syncStatus('Menyinkronkan dokumen…');
+    const response = await window.rainusaDesktop.sync({known:syncState.versions,changes:batch,session,editor:editorName,editing});
     if (!Array.isArray(response.updates) || !response.accepted) {
       message = response.error === 'configuration' ? 'Server belum diatur'
         : response.error === '401' ? 'Akses server ditolak'
@@ -116,11 +162,20 @@ async function syncNow() {
         : 'Sinkronisasi tertunda · Coba lagi';
       return;
     }
+    const previous = JSON.stringify(editors);
+    editors = response.editors || {};
+    lastSync = stamp();
+    localStorage.setItem('last-sync',lastSync);
     applySync(response,batch);
-    message = deferredRemote ? 'Ada pembaruan · Buka ulang dari Dokumen' :
-      'Tersinkron · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
-    if (pendingChanges().length) {
-      message = 'Menunggu sinkronisasi';
+    if (previous!==JSON.stringify(editors)) {
+      for (const row of document.querySelectorAll('[data-record]')) {
+        row.querySelector('.owner').textContent = editors[row.dataset.record] ? 'Diedit oleh '+editors[row.dataset.record] : '';
+      }
+    }
+    message = 'Tersinkron';
+    const pending = pendingChanges();
+    if (pending.length) message = 'Menunggu sinkronisasi';
+    if (pending.some(change=>!editors[change.id])) {
       syncTimer = setTimeout(syncNow,1000);
     }
   } catch (error) {
@@ -128,7 +183,13 @@ async function syncNow() {
     message = 'Sinkronisasi tertunda · Coba lagi';
   } finally {
     syncing = false;
+    if (editing === checkingId && !syncAgain) checkingId = '';
+    refreshAccess();
     syncStatus(message);
+    if (syncAgain) {
+      syncAgain = false;
+      queueMicrotask(syncNow);
+    }
   }
 }
 

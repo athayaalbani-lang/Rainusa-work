@@ -1,6 +1,6 @@
 'use strict';
 
-let documentStatus = '';
+let documentStatus = '', monthFilter = '', yearFilter = '';
 let selectedId = '';
 let profileDraft;
 let settingsSection = 'company';
@@ -37,25 +37,35 @@ function enablePreview(container) {
 }
 
 function showDocuments(view) {
-  const ready = state.docs.filter(doc => doc.status === 'ready').length;
-  const statuses = [['', 'Semua', state.docs.length], ['draft', 'Draf', state.docs.length - ready], ['ready', 'Siap', ready]];
+  const tabsData = [['','Semua',state.docs.length],...Object.entries(statuses).map(([id,label])=>
+    [id,label,state.docs.filter(doc=>doc.status===id).length])];
+  const years = [...new Set(state.docs.map(d=>d.date.slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+  const months = Array.from({length:12},(_,i)=>new Date(2026,i,1).toLocaleString('id-ID',{month:'long'}));
   const empty = !state.docs.length;
   if (empty) {
-    search = filter = documentStatus = '';
+    search = filter = monthFilter = yearFilter = documentStatus = '';
     selectedId = '';
   }
   view.innerHTML = `<section class="desk archive">
     <div class="desk-left">
       <h1>Dokumen<span>.</span></h1>
-      <button type="button" id="sync-status" title="Sinkronkan sekarang">${esc(syncMessage)}</button>
+      <button type="button" id="sync-status" title="Sinkronkan sekarang">${esc(syncLabel())}</button>
       ${empty ? `<p class="lead">Belum ada dokumen. Mulai dari template atau buka contoh surat penawaran.</p>` :
       `<div class="desk-tabs" role="group" aria-label="Status dokumen">
-        ${statuses.map(([value, label, count]) => `<button data-status="${value}" aria-pressed="${value === documentStatus}">${label} <small>${count}</small></button>`).join('')}
+        ${tabsData.map(([value, label, count]) => `<button data-status="${value}" aria-pressed="${value === documentStatus}">${label} <small>${count}</small></button>`).join('')}
       </div>
       <div class="find-docs">
-        <label>${icon('search')}<input type="search" id="search" aria-label="Cari dokumen" placeholder="Cari nomor atau penerima" value="${esc(search)}"></label>
+        <label>${icon('search')}<input type="search" id="search" aria-label="Cari dokumen" placeholder="Cari nomor, perusahaan, PIC, program" value="${esc(search)}"></label>
         <select id="filter" aria-label="Jenis dokumen"><option value="">Semua jenis</option>
           ${Object.entries(templates).filter(([type])=>['invoice','quote'].includes(type) || state.docs.some(doc=>doc.type===type)).map(([type,t]) => `<option value="${type}" ${filter === type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="find-docs periods">
+        <select id="month" aria-label="Bulan"><option value="">Semua bulan</option>
+          ${months.map((name,i)=>`<option value="${i+1}" ${monthFilter==i+1?'selected':''}>${name}</option>`).join('')}
+        </select>
+        <select id="year" aria-label="Tahun"><option value="">Semua tahun</option>
+          ${years.map(year=>`<option ${yearFilter===year?'selected':''}>${year}</option>`).join('')}
         </select>
       </div>
       <div id="records"></div>`}
@@ -80,6 +90,8 @@ function showDocuments(view) {
     updateResults();
   };
   $('search').oninput = event => { search = event.target.value; updateResults(); };
+  $('month').onchange = e=>{monthFilter=e.target.value; updateResults();};
+  $('year').onchange = e=>{yearFilter=e.target.value; updateResults();};
   $('filter').onchange = event => { filter = event.target.value; updateResults(); };
   const docs = [...state.docs].sort((a, b) => b.updated.localeCompare(a.updated));
   const list = $('records');
@@ -87,12 +99,15 @@ function showDocuments(view) {
     const term = search.trim().toLowerCase();
     const results = docs.filter(doc => (!filter || filter === doc.type)
       && (!documentStatus || documentStatus === doc.status)
-      && [doc.number, doc.client, templates[doc.type].name].some(part => part.toLowerCase().includes(term)));
+      && (!monthFilter || Number(doc.date.slice(5,7))===Number(monthFilter))
+      && (!yearFilter || doc.date.startsWith(yearFilter))
+      && [doc.number,doc.client,doc.clientContact,templates[doc.type].name,...doc.items.map(item=>item.name)].some(part => part.toLowerCase().includes(term)));
     list.scrollTop = 0;
     if (!results.length) {
+      selectedId = '';
       list.innerHTML = '<div class="no-match">Tidak ada dokumen yang cocok. <button>Hapus filter</button></div>';
       list.querySelector('button').onclick = () => {
-        search = filter = documentStatus = '';
+        search = filter = monthFilter = yearFilter = documentStatus = '';
         showDocuments(view);
         $('search').focus();
       };
@@ -101,8 +116,10 @@ function showDocuments(view) {
     }
     list.innerHTML = results.map(doc => `<button class="record" data-record="${esc(doc.id)}">
       <span><strong>${esc(doc.number || 'Tanpa nomor')}</strong>
-        <small>${esc(templates[doc.type].name)} · ${esc(doc.client || 'Tanpa penerima')}</small></span>
-      <span class="record-meta">${doc.status === 'ready' ? 'Siap' : 'Draf'}
+        <small>${esc(templates[doc.type].name)} · ${esc(doc.client || 'Tanpa penerima')}</small>
+        <small class="owner">${editors[doc.id]?'Diedit oleh '+esc(editors[doc.id]):''}</small>
+        ${relatedDocs(doc).length?`<small class="related-label">${doc.type==='quote'?'Sudah dibuat invoice':'Dari penawaran'}</small>`:''}</span>
+      <span class="record-meta">${statuses[doc.status]}
         <small>${dateFormat.format(new Date(doc.updated))}</small></span>
       ${icon('arrow')}
     </button>`).join('');
@@ -115,14 +132,24 @@ function showDocuments(view) {
     }
     const proof = $('document-proof');
     proof.innerHTML = sheetPreview(preview(documentContent(doc, state.company)), 'Perbesar dokumen', 'clip') +
-      `<div class="record-actions">
+      `<div class="related">${linksFor(doc)}</div><div class="record-actions">
         ${button('Edit', 'open', 'edit', 'dark', doc.id)}
         ${invoiceButton(doc)}
         ${button('Duplikat', 'duplicate', 'copy', 'quiet', doc.id)}
+        <button class="btn quiet" data-history>Riwayat</button>
         ${button('Hapus', 'delete', 'trash', 'quiet remove', doc.id)}
       </div>`;
+    proof.querySelector('[data-history]').onclick = ()=>historyDialog(doc);
     enablePreview(proof);
   }
+  list.oncontextmenu = event=>{
+    const row = event.target.closest('.record');
+    if (row) {
+      const doc = docs.find(d=>d.id===row.dataset.record);
+      selectRecord(doc);
+      docMenu(event,doc);
+    }
+  };
   list.onclick = event => {
     const row = event.target.closest('.record');
     if (!row) return;

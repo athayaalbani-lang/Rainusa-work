@@ -16,6 +16,7 @@ const assetTypes = new Map([
   ['/letter.js', 'text/javascript'],
   ['/programs.js', 'text/javascript'],
   ...['approval','quotation','billing'].map(name => ['/assets/'+name+'.svg','image/svg+xml']),
+  ['/tools.js', 'text/javascript'],
   ['/app.js', 'text/javascript'],
   ['/sync.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
@@ -80,6 +81,9 @@ else {
   });
   app.whenReady().then(() => {
     protocol.handle('rainusa', serveRenderer);
+    ipcMain.handle('rainusa:fullscreen', event => {
+      if (event.sender === window?.webContents) window.setFullScreen(!window.isFullScreen());
+    });
     ipcMain.handle('rainusa:export-file', exportFile);
     ipcMain.handle('rainusa:sync', (event, batch) => {
       if (event.sender !== window?.webContents || event.senderFrame?.url !== entry) throw new Error('Akses ditolak');

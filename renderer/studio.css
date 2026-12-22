@@ -180,6 +180,9 @@
   .picker h1 span { color: var(--brand); }
   .formats { border-top: 1px solid #cecac0; }
   .format-row {
+    width: 100%;
+    background: transparent;
+    border: 0;
     position: relative;
     display: flex;
     align-items: center;
@@ -193,13 +196,12 @@
     line-height: 1.1;
     font-weight: 510;
   }
-  .format-row input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .format-row:focus-within:has(:focus-visible) { outline: 2px solid #cd5400; outline-offset: 3px; }
+  .format-row:focus-visible { outline: 2px solid #cd5400; outline-offset: 3px; }
   .format-row svg { width: 1em; height: 1em; opacity: 0; transform: translateX(-12px); }
-  .format-row:is(:hover, :has(:checked)) { color: var(--ink); }
-  .format-row:has(:checked) { font-weight: 700; border-color: var(--ink); }
-  .format-row:has(:checked) svg { color: #ec6b00; opacity: 1; transform: none; }
-  .format-row:hover:not(:has(:checked)) svg { opacity: .4; }
+  .format-row:is(:hover, .selected) { color: var(--ink); }
+  .format-row.selected { font-weight: 700; border-color: var(--ink); }
+  .format-row.selected svg { color: #ec6b00; opacity: 1; transform: none; }
+  .format-row:hover:not(.selected) svg { opacity: .4; }
   .create-format {
     margin-top: clamp(26px, 5.5vh, 64px);
     border: 0;
@@ -483,6 +485,9 @@
 
 .paper.rni {position:relative; padding:0; min-height:0; aspect-ratio:612/792; width:100%; background:white}
 .paper.rni > :is(img,svg) {display:block; position:absolute; inset:0; width:100%; height:100%; max-width:none}
+/* Keep letterhead and footer fixed, move the approval form down 46 of 792 pt. */
+.paper.rni .approval-frame {clip-path:polygon(0 0,100% 0,100% 12.8%,0 12.8%,0 84%,100% 84%,100% 100%,0 100%)}
+.paper.rni .approval-body {clip-path:inset(12.8% 0 22%);transform:translateY(5.80808%)}
 .paper.rni text {font-family:Calibri, sans-serif; letter-spacing:normal}
 @media screen {
   .rni + .rni { margin-top:18px; border-top:1px solid #ccc }
@@ -500,9 +505,23 @@
 }
 
 @media screen {
-  .custom-program[hidden] { display:none }
-  .field select[data-program] { width:100%; min-width:0; font-weight:500; cursor:pointer; text-overflow:ellipsis }
-  .field select[data-program]:focus { border-color:#e47913 }
+  .program-search { position:relative }
+  .program-search label { font-size:13px; font-weight:600 }
+  .program-matches {
+    position:absolute;
+    z-index:5;
+    top:calc(100% + 3px);
+    left:0;
+    right:0;
+    max-height:170px;
+    overflow:auto;
+    background:white;
+    border:1px solid #d9d6cf;
+    border-radius:8px;
+    box-shadow:0 6px 16px #27130018;
+  }
+  .program-matches [role="option"] { cursor:pointer; padding:9px 12px; font-size:14px; color:#282421 }
+  .program-matches [role="option"]:is(:hover,[aria-selected="true"]) { background:#fff0de; color:#873e00 }
   .field .rupiah { position:relative; display:flex; align-items:center }
   .field .rupiah span { position:absolute; left:12px; color:#7a4a21; font-weight:700; pointer-events:none }
   .field .rupiah input { padding-left:39px; font-variant-numeric:tabular-nums }
@@ -524,4 +543,64 @@
   .number-proof div {padding:1em 0; color:var(--muted); border-top:1px solid #dedbd2}
   .number-proof strong {display:block; color:var(--ink); font-size:clamp(20px,2.1vw,32px); margin-top:4px; letter-spacing:-.04em; overflow-wrap:anywhere}
   .number-proof p {color:var(--muted); font-size:14px; margin:1em 0 0}
+}
+
+@media screen {
+  .editor-heading { align-items:center; flex-wrap:wrap }
+  .editor-heading h1 { font-size:clamp(30px,3vw,48px) }
+  .editor-actions { gap:7px }
+  #status-select { width:auto; border:1px solid #cfc9bf; padding:9px 13px; border-radius:9px; background:#fff }
+  .archive .desk-tabs { flex-wrap:wrap; gap:10px 16px }
+  .archive .desk-tabs button { font-size:16px; padding-bottom:7px }
+  .archive .periods { justify-content:start; gap:20px; border-bottom:1px solid #dad5cd }
+  .periods select { font-size:14px }
+  .related { display:flex; flex-wrap:wrap; gap:6px }
+  .related:empty,.record .owner:empty,#access:empty { display:none }
+  .related .link-doc,.link-doc,.picker-link { color:#9e4300; background:none; padding:3px 0; border:0; font-weight:650; font-size:13px }
+  .link-doc:hover,.picker-link:hover { text-decoration:underline }
+  .record .related-label,.record .owner,#access { color:#a64700 }
+  .client-field { position:relative }
+  .clients button,.doc-menu button { display:block; background:white; width:100%; border:none; padding:10px 14px; font-size:14px; text-align:left }
+  .clients button.chosen,.clients button:hover,.doc-menu button:hover,.doc-menu button:focus-visible { background:#fff1e1 }
+  .picker-link { float:right; padding:0; font-size:12px }
+  .doc-menu { inset:auto; margin:0; width:184px; border:1px solid #ddd; padding:5px; background:white; border-radius:12px; box-shadow:0 10px 35px #32251226 }
+  .doc-menu button:last-child {color:#a33112}
+  .studio-dialog { margin:auto; background:#fffefa; border:0; border-radius:18px; padding:26px; width:min(430px,90vw); max-height:78vh; color:var(--ink) }
+  .studio-dialog::backdrop { background:#1f170e66 }
+  .studio-dialog header,.studio-dialog footer {display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .studio-dialog header { margin-bottom:16px }
+  .studio-dialog header button {background:none; border:0; font-size:24px}
+  .studio-dialog h2 {font-size:22px}
+  .studio-dialog footer { margin-top:18px; justify-content:flex-end }
+  .studio-dialog ol {list-style:none; padding:0}
+  .studio-dialog li {padding:12px 0; border-top:1px solid #e5ded6}
+  .studio-dialog small,.studio-dialog label,.studio-dialog .link-doc {display:block; margin-top:8px}
+  .studio-dialog input {width:100%; margin-top:6px}
+  .preview-panel {position:sticky; top:10px; overflow:hidden}
+  .preview-heading {gap:6px; flex-wrap:wrap}
+  .paper-tools {display:flex; align-items:center; gap:3px; font-variant-numeric:tabular-nums}
+  .paper-tools button {background:transparent; border:none; border-radius:6px; color:inherit; font-size:19px; min-width:28px; height:29px}
+  .paper-tools #zoom-level {font-size:12px}
+  .paper-tools button:hover {background:#f2dfca}
+  .paper-tools button:disabled {opacity:.35}
+  #preview-paper {overflow:auto; max-height:calc(100dvh - 95px); scroll-behavior:auto}
+  #preview-paper .paper {max-width:none; margin:0 auto; border:0}
+  #preview-paper .paper[hidden] {display:none}
+  #preview-paper [data-zone] {cursor:text; transition:fill .15s}
+  #preview-paper [data-zone]:hover {fill:#ff8b0026}
+  #preview-paper [data-zone].active {fill:#ff8b0033;stroke:#de7300;stroke-width:.65}
+  .preview-panel.expanded {display:block; position:fixed; inset:0; z-index:100; border-radius:0}
+  .expanded #preview-paper {height:calc(100dvh - 51px); max-height:none; padding-inline:max(16px,calc((100vw - 820px)/2))}
+  .item,.trainee,.studio-dialog[open] { animation:appear-row .19s ease-out }
+  .editor-card[inert] {opacity:.62}
+  #sync-status.busy::before {animation:spin-sync 1s linear infinite}
+  #save-state:not(:empty)::before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;background:#c67517}
+  #save-state.connected::before {background:#407d51}
+  #save-state.busy::before {animation:pulse-sync .65s ease infinite alternate}
+  @keyframes spin-sync { to {transform:rotate(360deg)} }
+  @keyframes pulse-sync { to {opacity:.2} }
+  @keyframes appear-row { from {opacity:.3; transform:translateY(5px)} }
+}
+@media print {
+  dialog,.doc-menu {display:none!important}
 }

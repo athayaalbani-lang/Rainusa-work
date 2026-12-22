@@ -6,16 +6,16 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 const $ = id => document.getElementById(id);
 const key = 'rainusa-studio-v1';
 const companyDefaults = { name: 'PT Rainusa', address: '', email: '', phone: '', signature: '', role: '' };
-const itemDefaults = { programMode:'', duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
-const docFields = ['layout','pr','approver','job','approved','participants',
-  ...Array.from({length:8}, (_,i)=>['person'+i,'position'+i,'department'+i]).flat(),
+const itemDefaults = { duration:'', schedule:'', time:'', name: '', qty: '1', unit: '', price: '' };
+const docFields = ['layout','sourceQuote','pr','approver','job','approved','participants',
+  ...Array.from({length:baseParticipants}, (_,i)=>['person'+i,'position'+i,'department'+i]).flat(),
   'number', 'date', 'client', 'address', 'clientContact', 'notes', 'signature', 'role', 'discount', 'tax', ...Object.keys(fields)];
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; };
 const stamp = () => new Date().toISOString();
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const isType = type => typeof type === 'string' && Object.hasOwn(templates, type);
 let storageMessage = '';
-let state = { company: { ...companyDefaults }, docs: [], counters: {quote:0,invoice:0} };
+let state = { company: { ...companyDefaults }, docs: [], numberingVersion:2, counters: {quote:97,invoice:25} };
 let page = 'home';
 let activeId = '';
 let tab = 'detail';
@@ -64,18 +64,23 @@ function issueNumber(doc) {
 }
 
 function normalizeDoc(raw, id) {
-  const doc = { id, type: raw.type, status: raw.status === 'ready' ? 'ready' : 'draft', updated: typeof raw.updated === 'string' && Number.isFinite(Date.parse(raw.updated)) ? raw.updated : stamp() };
+  const doc = { id, type: raw.type, status: Object.hasOwn(statuses,raw.status) ? raw.status : 'draft', updated: typeof raw.updated === 'string' && Number.isFinite(Date.parse(raw.updated)) ? raw.updated : stamp() };
   for (const field of docFields) doc[field] = typeof raw[field] === 'string' ? raw[field] : '';
+  doc.history = Array.isArray(raw.history) ? raw.history.filter(entry=>entry && typeof entry.description==='string' && typeof entry.by==='string' && typeof entry.time==='string').slice(0,50) : [];
   doc.autoNumber = raw.autoNumber === true && readSequence(doc) > 0;
   // Keep extra rows on reload, duplicate and import. Only restore rows present in the backup.
   if (isLetterForm(doc) && doc.type === 'quote') {
+    defaultTerms.forEach((term,i) => {
+      const field = 'term'+i;
+      doc[field] = typeof raw[field] === 'string' ? raw[field] : term;
+    });
     const requested = Number(doc.participants);
-    let count = 8;
+    let count = baseParticipants;
     while (count < requested && participantKeys.some(key=>typeof raw[key+count] === 'string')) {
       for (const key of participantKeys) doc[key+count] = typeof raw[key+count] === 'string' ? raw[key+count] : '';
       count++;
     }
-    doc.participants = String(Number.isInteger(requested) ? Math.max(2,Math.min(count,requested)) : 2);
+    doc.participants = String(Number.isInteger(requested) ? Math.max(baseParticipants,Math.min(count,requested)) : baseParticipants);
   }
   doc.items = Array.isArray(raw.items) ? raw.items.filter(item => item && typeof item === 'object').map(item => Object.fromEntries(Object.keys(itemDefaults).map(field => [field, typeof item[field] === 'string' ? item[field] : itemDefaults[field]]))) : [];
   return doc;
@@ -91,7 +96,7 @@ try {
     mergeCounters(null, state.docs);
     for (const type of ['quote','invoice']) {
       const saved = raw.counters?.[type];
-      if (Number.isSafeInteger(saved) && saved >= 0) state.counters[type] = saved;
+      if (Number.isSafeInteger(saved) && saved >= 0) state.counters[type] = raw.numberingVersion === 2 ? saved : Math.max(saved,state.counters[type]);
     }
   }
 } catch { storageMessage = 'Penyimpanan lokal tidak dapat dibaca'; }
@@ -104,7 +109,7 @@ function save(queue = true) {
 }
 
 function showSaveState() {
-  $('save-state').textContent = storageMessage || (page === 'edit' ? syncMessage : '');
+  $('save-state').textContent = storageMessage || (page === 'edit' ? syncLabel() : '');
   $('save-state').classList.toggle('save-error', Boolean(storageMessage));
 }
 
@@ -128,14 +133,16 @@ function createDoc(type, source = null) {
   const form = blankForm(type);
   if (source) {
     if (type !== 'invoice' || source.type !== 'quote') return;
+    form.sourceQuote = source.id;
     form.client = source.client;
     form.clientContact = source.clientContact;
     // Copy the agreed price, including manual overrides, without reselecting the syllabus.
-    if (source.items.length) form.items = source.items.map(({ name, programMode, qty, price }) =>
-      ({ name, programMode, qty, price }));
+    if (source.items.length) form.items = source.items.map(({ name, qty, price }) =>
+      ({ name, qty, price }));
   }
   issueNumber(form);
   const doc = normalizeDoc(form, uid());
+  logChange(doc,source?'Dibuat dari '+source.number:'Dokumen dibuat');
   state.docs.unshift(doc);
   save();
   openDoc(doc.id);
@@ -149,15 +156,18 @@ function createDoc(type, source = null) {
 
 function openDoc(id) {
   if (!state.docs.some(doc => doc.id === id)) return;
+  beginSession(state.docs.find(doc=>doc.id===id));
   selectedId = id;
   activeId = id; tab = 'detail'; mobilePreview = false;
   navigate('edit');
 }
 
 function navigate(target) {
+  const leaving = page==='edit';
   page = target;
   render();
-  if (target === 'documents') syncNow();
+  if (leaving || target==='edit') syncEditor();
+  else if (target === 'documents') syncNow();
   window.scrollTo(0, 0);
 }
 
@@ -181,18 +191,35 @@ function preview(content) {
 }
 
 function updatePreview(doc) {
-  $('preview-paper').innerHTML = preview(documentContent(doc, state.company));
+  const paper = $('preview-paper');
+  paper.innerHTML = preview(documentContent(doc, state.company));
+  showPage(previewPage);
+  highlight(document.activeElement);
+
 }
 
 function editor(doc) {
   const template = templates[doc.type];
   const official = isLetterForm(doc);
-  const tabs = official ? [['detail','Detail'],['items',doc.type==='quote'?'Program':'Rincian'],...(doc.type==='quote'?[['notes','Peserta']]:[])] : [['detail', 'Detail dokumen'], ...(template.items ? [['items', 'Daftar item']] : []), ['notes', 'Catatan & tanda tangan']];
+  const sheets = official ? letterPages(doc) : null;
+  const tabs = official ? [['detail','Detail'],['items',doc.type==='quote'?'Program':'Rincian'],...(doc.type==='quote'?[['terms','Syarat'],['notes','Peserta']]:[])] : [['detail', 'Detail dokumen'], ...(template.items ? [['items', 'Daftar item']] : []), ['notes', 'Catatan & tanda tangan']];
   const primaryFields = template.fields.filter(name => !fields[name].multiline);
   const textFields = template.fields.filter(name => fields[name].multiline);
   const templateControl = name => control(name, name === 'due' && doc.type === 'quote' ? 'Berlaku sampai' : fields[name].label, doc[name], fields[name]);
   const content = official ? letterEditor(doc) : tab === 'items' ? itemEditor(doc, template) : tab === 'notes' ? `<div class="form-grid">${textFields.map(templateControl).join('')}${control('notes', 'Catatan tambahan', doc.notes, { multiline: true })}${control('signature', 'Nama penandatangan', doc.signature)}${control('role', 'Jabatan', doc.role)}</div>` : `<h3>Informasi dokumen</h3><div class="form-grid">${control('number', 'Nomor dokumen', doc.number)}${control('date', 'Tanggal dokumen', doc.date, { type: 'date' })}${primaryFields.map(templateControl).join('')}</div><h3 class="form-divider">Informasi penerima</h3><div class="form-grid">${control('client', 'Nama penerima / perusahaan', doc.client, { placeholder: 'Nama penerima' })}${control('clientContact', 'Email / telepon', doc.clientContact)}${control('address', 'Alamat penerima', doc.address, { multiline: true })}</div>`;
-  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button><div class="editor-heading"><div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span> · <span id="editor-status">${doc.status === 'ready' ? 'Siap' : 'Draf'}</span></p></div><div class="row editor-actions">${invoiceButton(doc)}${button(doc.status === 'ready' ? 'Kembalikan ke draf' : 'Tandai siap', 'status', 'check')}${button('Word', 'word', 'download')}${button('Simpan PDF', 'pdf', 'download', 'primary')}</div></div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span><small>${official ? 'Letter · '+letterPageCount(doc)+' halaman' : 'A4'}</small></div><div class="paper-wrap" id="preview-paper">${preview(documentContent(doc, state.company))}</div></section></div>`;
+  const choices = Object.entries(statuses).filter(([id])=>id===doc.status ||
+    (id!=='approved'||doc.type==='quote') && (id!=='paid'||doc.type==='invoice'));
+  return `<button class="back" data-action="documents">${icon('back')} Kembali ke dokumen</button>
+    <div class="editor-heading">
+      <div><h1>${template.name}</h1><p><span id="editor-number">${esc(doc.number || 'Tanpa nomor')}</span></p>
+        <div class="related">${linksFor(doc)}</div><p id="access" role="status"></p>
+      </div>
+      <div class="row editor-actions">
+        <select id="status-select" aria-label="Status dokumen">${choices.map(([id,name])=>`<option value="${id}" ${doc.status===id?'selected':''}>${name}</option>`).join('')}</select>
+        <button class="btn" data-action="history">Riwayat</button>${invoiceButton(doc)}
+        ${button('Word','word','download')}${button('Simpan PDF','pdf','download','primary')}
+      </div>
+    </div><div class="mobile-preview">${button(mobilePreview ? 'Kembali ke editor' : 'Lihat pratinjau', 'mobile-preview', mobilePreview ? 'edit' : 'eye')}</div><div class="editor-layout${mobilePreview ? ' show-preview' : ''}"><section class="editor-card"><nav class="tabs" aria-label="Bagian dokumen">${tabs.map(([id, label]) => `<button data-action="tab" data-value="${id}"${id === tab ? ' aria-current="true"' : ''}>${label}</button>`).join('')}</nav><div class="form-body">${content}</div></section><section class="preview-panel"><div class="preview-heading"><span>${icon('eye')} Pratinjau</span>${previewTools()}</div><div class="paper-wrap" id="preview-paper">${official ? sheets.join('') : preview(documentContent(doc, state.company))}</div></section></div>`;
 }
 
 function render() {
@@ -208,7 +235,9 @@ function render() {
     view.innerHTML = studioHome();
     enableStage(view.querySelector('.stage'));
   } else if (page === 'edit') {
-    view.innerHTML = editor(state.docs.find(doc => doc.id === activeId));
+    const doc = state.docs.find(doc=>doc.id===activeId);
+    view.innerHTML = editor(doc);
+    bindEditor(doc);
   } else if (page === 'settings') {
     showSettings(view);
   } else if (page === 'templates') {
@@ -233,7 +262,8 @@ async function saveFile(name, type, data) {
   }
 }
 
-function edit(doc) {
+function edit(doc,action) {
+  remember(doc,action);
   doc.updated = stamp();
   save();
   updatePreview(doc);
@@ -245,12 +275,40 @@ function decimalInput(value) {
   return `${whole.slice(0, 12)}${tail}`;
 }
 
-document.addEventListener('focusin', ({target}) => {
-  if (target.dataset.itemField !== 'price') return;
-  target.value = target.value.replaceAll('.', '');
+// Keep grouping in the input only. Calculations and sync use ungrouped prices.
+function formatPriceInput(input) {
+  const clean = value => decimalInput(value.replace(/,-$/, '').replaceAll('.', ''));
+  const raw = clean(input.value);
+  const prefix = clean(input.value.slice(0,input.selectionStart));
+  const [whole,fraction] = raw.split(',');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  const display = grouped + (fraction === undefined ? '' : ','+fraction);
+  if (input.value !== display) {
+    let caret = 0;
+    let remaining = prefix.length;
+    while (caret < display.length && remaining > 0) {
+      if (display[caret++] !== '.') remaining--;
+    }
+    input.value = display;
+    input.setSelectionRange(caret,caret);
+  }
+  return raw;
+}
+
+// Skip a thousands separator when deleting, so it doesn't reappear under the caret.
+document.addEventListener('beforeinput',event=>{
+  const input = event.target;
+  if (input.dataset.itemField !== 'price' || input.selectionStart !== input.selectionEnd) return;
+  const pos = input.selectionStart;
+  if (event.inputType === 'deleteContentBackward' && input.value[pos-1] === '.') {
+    input.setSelectionRange(pos-1,pos-1);
+  } else if (event.inputType === 'deleteContentForward' && input.value[pos] === '.') {
+    input.setSelectionRange(pos+1,pos+1);
+  }
 });
+
 document.addEventListener('focusout', ({target}) => {
-  if (target.dataset.itemField === 'price' && target.value) target.value = number(amount(target.value));
+  if (target.dataset.itemField === 'price' && target.value) target.value = number(amount(target.value.replaceAll('.', '')));
 });
 
 document.addEventListener('change', ({target}) => {
@@ -285,28 +343,33 @@ document.addEventListener('input', event => {
     }
   } else if (input.dataset.item) {
     const field = input.dataset.itemField;
-    if (field === 'price') {
-      // Indonesian prices use dots for grouping and a comma for fractions.
-      const raw = input.value.trim().replace(/,-$/, '').replaceAll('.', '');
-      const clean = decimalInput(raw);
-      if (input.value !== clean) input.value = clean;
-    } else if (field === 'qty') input.value = decimalInput(input.value);
-    doc.items[Number(input.dataset.item)][field] = input.value;
+    if (field === 'qty') input.value = decimalInput(input.value);
+    doc.items[Number(input.dataset.item)][field] = field === 'price' ? formatPriceInput(input) : input.value;
   } else return;
   edit(doc);
 });
 
-document.addEventListener('click', event => {
+document.addEventListener('click',event=>{
   const target = event.target.closest('[data-action]');
-  if (!target) return;
-  const { action, value } = target.dataset;
+  if (target) performAction(target.dataset.action,target.dataset.value,target);
+});
+
+async function performAction(action,value,target) {
+  if (action==='remove-person' || action==='remove-item') {
+    const row = target.closest('.trainee,.item');
+    if (row && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      target.disabled = true;
+      await row.animate([{opacity:1},{opacity:0,transform:'translateX(8px)'}],120).finished.catch(()=>{});
+      if (!target.isConnected || row.closest('[inert]')) return;
+    }
+  }
   const doc = state.docs.find(entry => entry.id === activeId);
   if (['home', 'documents', 'templates', 'settings'].includes(action)) navigate(action);
   else if (action === 'new') createDoc(value);
   else if (action === 'sample') createDoc('quote');
   else if (action === 'invoice-from-quote') {
     const source = state.docs.find(entry => entry.id === value && entry.type === 'quote');
-    if (source) createDoc('invoice', source);
+    if (source) requestInvoice(source);
   }
   else if (action === 'open') openDoc(value);
   else if (action === 'duplicate') {
@@ -314,8 +377,11 @@ document.addEventListener('click', event => {
     if (!source) return;
     const copy = normalizeDoc({ ...source, number: `${source.number || templates[source.type].code} (salinan)`, updated: stamp(), status: 'draft' }, uid());
     if (isLetterForm(copy)) issueNumber(copy);
+    copy.history = [];
+    logChange(copy,'Duplikat dari '+source.number);
     state.docs.unshift(copy); save(); openDoc(copy.id); toast('Salinan draf dibuat.');
   } else if (action === 'delete') {
+    if (editors[value]) return toast('Sedang diedit oleh '+editors[value]);
     const confirm = $('confirm');
     $('confirm-title').textContent = 'Hapus dokumen?';
     $('confirm-description').textContent = `${state.docs.find(entry => entry.id === value)?.number || 'Dokumen ini'} akan dihapus dari perangkat ini dan semua perangkat yang tersinkron.`;
@@ -335,32 +401,25 @@ document.addEventListener('click', event => {
       for (const key of participantKeys) doc[key+count]='';
       doc.participants = String(count+1);
     } else {
-      if (count <= 2) return;
+      if (count <= baseParticipants) return;
       for (const key of participantKeys) {
         for (let i=Number(value); i<count-1; i++) doc[key+i]=doc[key+(i+1)];
         delete doc[key+(count-1)];
       }
       doc.participants = String(count-1);
     }
-    edit(doc); render();
+    edit(doc,adding?'Peserta ditambahkan':'Peserta dihapus'); render();
     if (adding) $('view').querySelector(`[data-doc="person${count}"]`)?.focus();
   }
   else if (action === 'add-item' || action === 'remove-item') {
     if (action === 'add-item') doc.items.push(isLetterForm(doc) ? emptyItem() : { ...itemDefaults });
     else doc.items.splice(Number(value), 1);
-    edit(doc); render();
-    if (action === 'add-item') $('view').querySelector(`[data-program="${doc.items.length-1}"],[data-item="${doc.items.length - 1}"][data-item-field="name"]`)?.focus();
-  } else if (action === 'status') {
-    if (doc.status === 'draft' && ![doc.number, doc.client, doc.date].every(value => value.trim())) { tab = 'detail'; mobilePreview = false; render(); toast('Isi nomor, tanggal, dan penerima sebelum menandai siap.'); return; }
-    doc.status = doc.status === 'ready' ? 'draft' : 'ready'; edit(doc); render();
-  } else if (['word','pdf'].includes(action) && isLetterForm(doc)) {
-    if (!savingFile) void exportForm(doc,action);
-  } else if (action === 'word') {
-    if (!savingFile) void saveFile(`${fileName(doc)}.docx`, 'docx', buildWord(documentContent(doc, state.company)));
-  } else if (action === 'pdf') {
-    if (savingFile) return;
-    $('print-root').innerHTML = preview(documentContent(doc, state.company));
-    void saveFile(`${fileName(doc)}.pdf`, 'pdf');
+    edit(doc,action==='add-item'?'Item ditambahkan':'Item dihapus'); render();
+    if (action === 'add-item') $('view').querySelector(`[data-item="${doc.items.length - 1}"][data-item-field="name"]`)?.focus();
+  } else if (action === 'history') {
+    historyDialog(doc);
+  } else if (['word','pdf'].includes(action)) {
+    void exportDocument(doc,action);
   } else if (action === 'profile') {
     const previous = state.company;
     state.company = Object.fromEntries(Object.entries(profileDraft).map(([key, value]) => [key, value.trim()]));
@@ -371,9 +430,23 @@ document.addEventListener('click', event => {
     toast(storageMessage || 'Profil perusahaan disimpan.');
   } else if (action === 'backup') void saveFile(`Rainusa-cadangan-${today()}.json`, 'json', JSON.stringify({ version: 1, ...state }, null, 2));
   else if (action === 'import') $('import-file').click();
-});
+}
 
 function fileName(doc) {
+  if (isLetterForm(doc)) {
+    const compact = value => value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    const prefix = doc.number.trim().replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'');
+    const company = doc.client.trim().replace(/^(PT|CV|UD)\b[.\s]*/i,'$1 ').split(' ');
+    const legal = /^(PT|CV|UD)$/i.test(company[0]) ? company.shift().toUpperCase() : '';
+    const client = [legal,compact(company.join(''))].filter(Boolean).join('-');
+    const contact = doc.clientContact.trim().replace(/^(Mr|Mrs|Ms|Dr|Ibu|Bapak)\b[.\s]*/i,'$1 ').split(' ');
+    const title = /^(Mr|Mrs|Ms|Dr|Ibu|Bapak)$/i.test(contact[0]) ? contact.shift().toUpperCase() : '';
+    const program = doc.items.find(item=>item.name.trim())?.name.trim() || '';
+    const parts = doc.type === 'quote'
+      ? [prefix || 'Q',compact(program),client,title,compact(contact.join(''))]
+      : ['inv'+prefix.replace(/^inv-?/i,'').replace(/^0+(?=\d)/,''),client,compact(program.split(/[ (]/)[0])];
+    return parts.filter(Boolean).join('-').slice(0,160);
+  }
   return (doc.number.trim() || templates[doc.type].name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/, '').slice(0, 120) || templates[doc.type].code;
 }
 
@@ -384,7 +457,11 @@ $('import-file').addEventListener('change', async event => {
   try {
     const raw = JSON.parse(await file.text());
     if (raw?.version !== 1 || !Array.isArray(raw.docs) || !raw.company || !raw.docs.every(doc => doc && isType(doc.type))) throw new Error('Cadangan tidak valid');
-    const docs = raw.docs.map(doc => normalizeDoc(doc, uid()));
+    const docs = raw.docs.map(doc=>normalizeDoc(doc,uid()));
+    const ids = new Map(raw.docs.map((doc,i)=>[doc.id,docs[i].id]));
+    for (const doc of docs) {
+      if (doc.sourceQuote) doc.sourceQuote = ids.get(doc.sourceQuote) || doc.sourceQuote;
+    }
     if (!hasProfileChanges() && Object.keys(companyDefaults).every(field => state.company[field] === companyDefaults[field])) {
       profileDraft = null;
       for (const field of Object.keys(companyDefaults)) if (typeof raw.company[field] === 'string') state.company[field] = raw.company[field];

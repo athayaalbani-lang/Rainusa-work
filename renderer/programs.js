@@ -10,6 +10,14 @@ const trainingTimes = new Map([
   ['ISO 14001:2026 Awareness', 'Day 1: 09.00-16.30 / Day 2: 09.00-16.00'],
 ]);
 
+function scheduleLines(item) {
+  const date = 'Date: '+(item.schedule || '-');
+  if (item.name === 'ISO 14001:2026 Awareness' && item.time === trainingTimes.get(item.name)) {
+    return [date, ...item.time.split(' / ')];
+  }
+  return [date, 'Time: '+(item.time || '-')];
+}
+
 // Published training fee per pack in IDR. Missing fees require manual entry.
 const trainingFees = new Map([
   ['MikroTik MTCNA', 3500000],

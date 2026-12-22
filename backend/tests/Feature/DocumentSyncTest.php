@@ -36,4 +36,23 @@ class DocumentSyncTest extends TestCase
         $sync([['id'=>'sample','revision'=>2,'payload'=>null]])->assertJsonPath('accepted.sample', 3);
         $sync([$edit])->assertJsonPath('updates.0.revision',3)->assertJsonPath('updates.0.payload',null);
     }
+
+    public function test_edit_lease_blocks_second_device_until_release_or_expiry(): void
+    {
+        $token = bin2hex(random_bytes(32));
+        config(['services.rainusa.token'=>$token]);
+        $this->withToken($token);
+        $sync = fn ($session, $editing, $changes = []) => $this->postJson('/api/sync', [
+            'session'=>$session, 'editor'=>$session, 'editing'=>$editing, 'known'=>[], 'changes'=>$changes,
+        ])->assertOk();
+        $create = ['id'=>'a','revision'=>0,'payload'=>['id'=>'a','type'=>'quote','updated'=>'now','items'=>[]]];
+        $delete = ['id'=>'a','revision'=>1,'payload'=>null];
+        $sync('one','a',[$create])->assertJsonPath('accepted.a',1);
+        $sync('two','a',[$delete])->assertJsonPath('editors.a','one')->assertJsonCount(0,'accepted');
+        $sync('one',null);
+        $sync('two','a')->assertJsonCount(0,'editors');
+        $sync('one','a')->assertJsonPath('editors.a','two');
+        $this->travel(46)->seconds();
+        $sync('one',null,[$delete])->assertJsonPath('accepted.a',2);
+    }
 }

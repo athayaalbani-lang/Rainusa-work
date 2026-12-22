@@ -97,3 +97,131 @@ function buildWord(content) {
     'word/document.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="950" w:bottom="850" w:left="950" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`,
   });
 }
+
+// Keep text and tables in Word's document flow. Only stationery and signatures are images.
+async function editableWord(doc,pages) {
+  const quote = doc.type === 'quote';
+  const ns = 'http://schemas.openxmlformats.org';
+  const rel = ns+'/officeDocument/2006/relationships';
+  const pkg = ns+'/package/2006/relationships';
+  const types = ['document','header','footer'];
+  const files = {
+    '[Content_Types].xml': `<Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="png" ContentType="image/png"/>${types.map(name=>`<Override PartName="/word/${name}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${name==='document'?'document.main':name}+xml"/>`).join('')}</Types>`,
+    '_rels/.rels': `<Relationships xmlns="${pkg}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="word/document.xml"/></Relationships>`
+  };
+  const namespaces = `xmlns:w="${ns}/wordprocessingml/2006/main" xmlns:r="${rel}" xmlns:wp="${ns}/drawingml/2006/wordprocessingDrawing" xmlns:pic="${ns}/drawingml/2006/picture" xmlns:a="${ns}/drawingml/2006/main"`;
+  const links = {document:'',header:'',footer:''};
+  const link = (name,type,target) => `<Relationship Id="${name}" Type="${rel}/${type}" Target="${target}"/>`;
+  let id = 0;
+  async function artwork(part,img,x,y,width,height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width*4;
+    canvas.height = height*4;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img,-x*4,-y*4,2448,3168);
+    const png = await new Promise(resolve=>canvas.toBlob(resolve));
+    const name = part+'.png';
+    files['word/media/'+name] = new Uint8Array(await png.arrayBuffer());
+    links[part] += link('image','image','media/'+name);
+    const size = `cx="${width*12700}" cy="${height*12700}"`;
+    return `<w:r><w:drawing><wp:inline><wp:extent ${size}/><wp:docPr id="${++id}" name="${name}"/>
+      <a:graphic><a:graphicData uri="${ns}/drawingml/2006/picture"><pic:pic>
+      <pic:nvPicPr><pic:cNvPr id="${id}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr>
+      <pic:blipFill><a:blip r:embed="image"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+      <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+      </pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+  const source = pages[0].querySelector('img');
+  const approval = pages.find(page=>page.querySelector('img').src.endsWith('/approval.svg'));
+  const headingOnApproval = Boolean(approval?.querySelector('.approval-frame'));
+  const signature = quote ? await artwork('document',approval.querySelector('img'),161,160,98,44)
+    : await artwork('document',source,81,609,102,57);
+  for (const part of ['header','footer']) {
+    const header = part==='header';
+    const tag = header?'hdr':'ftr';
+    const image = await artwork(part,source,quote?60:76,header?31:quote?667:701,quote?501:492,header?72:54);
+    files['word/'+part+'.xml'] = `<w:${tag} ${namespaces}><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${image}</w:p></w:${tag}>`;
+    links.document += link(part,part,part+'.xml');
+  }
+  for (const part of types) files['word/_rels/'+part+'.xml.rels'] = `<Relationships xmlns="${pkg}">${links[part]}</Relationships>`;
+  function p(value,{size=12,bold=false,italic=false,after=0,before=0,center=false,next=false,page=false,indent=0}={}) {
+    const text = String(value).split('\n').map(line=>`<w:t xml:space="preserve">${xml(line)}</w:t>`).join('<w:br/>');
+    return `<w:p><w:pPr>${next?'<w:keepNext/>':''}${page?'<w:pageBreakBefore/>':''}<w:spacing w:before="${before*20}" w:after="${after*20}" w:line="240" w:lineRule="auto"/><w:ind w:left="${indent*20}"/>${center?'<w:jc w:val="center"/>':''}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${bold?'<w:b/>':''}${italic?'<w:i/>':''}<w:sz w:val="${size*2}"/></w:rPr>${text}</w:r></w:p>`;
+  }
+  function table(widths,rows,height=0,grid=true,shade=true,summary=null) {
+    const lines = ['top','left','bottom','right','insideH','insideV'].map(side=>`<w:${side} w:val="single" w:sz="4"/>`).join('');
+    const borders = grid ? `<w:tblBorders>${lines}</w:tblBorders>` : '';
+    const columns = widths.map(w=>`<w:gridCol w:w="${w*20}"/>`).join('');
+    let body = rows.map((row,i)=>{
+      const heading = grid && i===0;
+      const cells = row.map((value,j)=>{
+        const fill = heading && shade ? '<w:shd w:fill="D3D3D3"/>' : '';
+        const singleInvoice = summary && !heading && rows.length===2;
+        const align = singleInvoice ? 'top' : 'center';
+        const content = p(value || (grid?'':'-'),{before:singleInvoice?13:0,bold:heading,size:widths.length===7 && !heading ? 9.5 : grid?11:12,center:grid && (heading || j!==1)});
+        return `<w:tc><w:tcPr><w:tcW w:w="${widths[j]*20}" w:type="dxa"/>${fill}<w:vAlign w:val="${align}"/></w:tcPr>${content}</w:tc>`;
+      }).join('');
+      return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${heading?320:height*20}"/>${heading?'<w:tblHeader/>':''}</w:trPr>${cells}</w:tr>`;
+    }).join('');
+    if (summary) {
+      const cell = (span,content) => `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${content}</w:tc>`;
+      const row = cells => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="380"/></w:trPr>${cells}</w:tr>`;
+      body += row(cell(4,p('Total',{indent:335,bold:true,next:true}))+cell(1,p(summary.price,{center:true,bold:true,next:true})));
+      body += row(cell(5,p(summary.words,{bold:true,italic:true})));
+      body += row(cell(5,p('')));
+    }
+    return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a,b)=>a+b)*20}" w:type="dxa"/>${borders}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${columns}</w:tblGrid>${body}</w:tbl>`;
+  }
+  const day = doc.date ? formatDate(doc.date) : '-';
+  const rows = doc.items.map((item,i)=>{
+    const price = value=>value ? (quote?'Rp. ':'Rp.')+number(value)+(quote?'':',-') : '-';
+    const details = quote ? [item.duration||'-',scheduleLines(item).join('\n'),price(amount(item.price)),item.qty||'-']
+      : [item.qty||'-',price(amount(item.price))];
+    return [String(i+1),item.name||'-',...details,price(lineTotal(item))];
+  });
+  const stamp = `<w:p><w:pPr><w:keepNext/><w:spacing w:after="0"/></w:pPr>${signature}</w:p>`;
+  const bold = {bold:true};
+  let body;
+  if (quote) {
+    body = [
+      p('Batam, '+day,{before:5,after:3}),p('Quot. No: '+(doc.number||'-'),{after:14}),
+      p('To:   '+(doc.clientContact||'-')),p(doc.client||'-',{indent:23}),
+      p('QUOTATION',{center:true,bold:true,size:17,before:8,after:12}),
+      p('PT. Rainusa Companies is the IT Solutions, Training and Testing Center in Batam also recognized as Person VUE, Certiport and CompTIA Authorized Training Partner.',{after:6}),
+      p('We hereby to offering you program IT Training as the listed below will make you more valuable to your current organization.',{after:18}),
+      table([22,136,57,92,72,48,76],[['No','Program Training','Duration','Date & Time','Price','Qty','Total'],...rows],rows.length===1?54:26),
+      p('Term and Condition of Training:',{before:7,after:4,bold:true,next:true}),
+      ...defaultTerms.map((_,i)=>p((i+1)+'.  '+(doc['term'+i]||'-'),{after:3})),
+      p(clarification),
+      p('PT. RAINUSA INDONESIA',{page:headingOnApproval,before:headingOnApproval?0:22,size:14,bold:true,next:true}),
+      p('Training Centre & Certification',{italic:true,bold:true,next:headingOnApproval,after:headingOnApproval?7:0}),
+      p('Name                 :    John Friadi',{page:!headingOnApproval,next:true,after:7}),p('Title                    :    Business Manager',{after:7,next:true}),
+      p('Date                   :    '+day,{next:true}),'<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="5" w:space="2"/></w:pBdr></w:pPr><w:r><w:rPr><w:position w:val="60"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">Sign Stempel/cap  :  </w:t></w:r>'+signature+'</w:p>',
+      p('Agree & Approved for and behalf of '+(doc.client||'-'),{center:true,bold:true,after:10}),
+      ...['Name                 :    '+doc.approver,'Title                    :    '+doc.job,'Date                   :    '+(doc.approved?formatDate(doc.approved):''),'Sign                    :','Stempel/cap     :'].map(line=>p(line,{after:7})),
+      p('List Participant / Trainee',{bold:true,center:true,next:true}),
+      table([31,199,127,125],[['No','Participant / Trainee Name','Designation','Department'],...Array.from({length:participantCount(doc)},(_,i)=>[String(i+1),...participantKeys.map(k=>doc[k+i]||'')])],22,true,false),
+      p('If it has been signed, please scan the training participant list / send it back to us via email'),
+      p('john@rainusa.com or (WA) 0812-7040-689',bold)
+    ].join('');
+  } else {
+    const complete = rows.length && doc.items.every(item=>item.price && item.qty);
+    const total = totals(doc).total;
+    body = [
+      p('INVOICE',{size:17,bold:true,center:true,before:14,after:22}),
+      table([38,254,82,121],[['To :',doc.clientContact,'Invoice',doc.number],[' ',doc.client,'Invoice Date',day],[' ',' ','PO. Ref. No',doc.reference],[' ',' ','PR. Ref. No',doc.pr]],15,false),
+      p('',{after:20}),
+      table([42,189,56,105,103],[['No','Description','Qty','Amount','Total'],...rows],Math.max(20,Math.floor(146/rows.length)),true,true,{
+        price:complete?'Rp. '+number(total)+',-':'-',words:complete?saidTotal(total):'(Said: -)'
+      }),
+      p('All payment shall be made by crossed cheque or TT in favour of PT. Rainusa Indonesia.',{italic:true,before:14}),
+      p('Bank Mandiri Acct No. 109-00-1350189-5 (IDR).',{bold:true,italic:true}),
+      p('NPWP: 03.169.745.1-215.000',{bold:true,italic:true}),
+      p('PT. RAINUSA INDONESIA',{before:26,next:true}),p('IT Solutions, Training & Certification',{italic:true,next:true,after:8}),
+      stamp,p('John Friadi',{before:7,bold:true})
+    ].join('');
+  }
+  const margins = quote ? 'w:left="1320" w:right="800" w:bottom="2640" w:footer="1380"' : 'w:left="1560" w:right="720" w:bottom="1900" w:footer="670"';
+  files['word/document.xml'] = `<w:document ${namespaces}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:footerReference w:type="default" r:id="footer"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="2100" w:header="620" ${margins} w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  return wordZip(files);
+}

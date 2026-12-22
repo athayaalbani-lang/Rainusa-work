@@ -1,6 +1,6 @@
 'use strict';
 
-let selectedTemplate = 'invoice';
+let selectedTemplate = 'quote';
 
 function templateExample(type, company = state.company) {
   if (['invoice','quote'].includes(type)) return letterPreview(normalizeDoc(blankForm(type),'preview'));
@@ -40,15 +40,14 @@ function templateExample(type, company = state.company) {
 }
 
 function showTemplates(view) {
-  const options = Object.entries(templates).filter(([type])=>['invoice','quote'].includes(type)).map(([type, template]) => `
-    <label class="format-row">
-      <input type="radio" name="format" value="${type}" ${type === selectedTemplate ? 'checked' : ''}>
-      <span>${esc(template.name)}</span>${icon('arrow')}
-    </label>`).join('');
+  const options = ['quote','invoice'].map(type => `
+    <button class="format-row" data-action="new" data-value="${type}">
+      <span>${esc(templates[type].name)}</span>${icon('arrow')}
+    </button>`).join('');
   view.innerHTML = `<section class="catalogue">
     <div class="picker">
       <h1 id="pick-title">Pilih template<span>.</span></h1>
-      <div class="formats" role="radiogroup" aria-labelledby="pick-title">${options}</div>
+      <div class="formats" role="group" aria-labelledby="pick-title">${options}</div>
       <button class="create-format" data-action="new"></button>
     </div>
     <div class="proof">${sheetPreview('', 'Lihat contoh', 'clip')}</div>
@@ -57,11 +56,14 @@ function showTemplates(view) {
   const sample = view.querySelector('.sample-page');
   function select(type) {
     selectedTemplate = type;
+    for (const row of view.querySelectorAll('.format-row')) row.classList.toggle('selected',row.dataset.value===type);
     create.dataset.value = type;
     create.innerHTML = `Buat ${esc(templates[type].name.toLowerCase())} ${icon('arrow')}`;
     sample.innerHTML = templateExample(type);
   }
-  view.querySelector('.formats').onchange = event => select(event.target.value);
+  for (const row of view.querySelectorAll('.format-row')) {
+    row.onmouseenter = row.onfocus = () => select(row.dataset.value);
+  }
   enablePreview(view.querySelector('.proof'));
   select(selectedTemplate);
 }
