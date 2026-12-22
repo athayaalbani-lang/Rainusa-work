@@ -385,6 +385,10 @@
   .find-docs input { width: 100%; }
   .find-docs select { cursor: pointer; max-width: 40%; font-weight: 600; }
   #records { max-height: clamp(178px,35vh,490px); overflow-y: auto; scrollbar-width: thin; }
+  #sync-status { display:flex; align-items:center; gap:8px; background:transparent; border:0; padding:6px 0; color:var(--muted); font-size:14px }
+  #sync-status::before { content:'↻'; color:#b84f00; font-size:20px }
+  #sync-status:hover { color:var(--ink); text-decoration:underline }
+  .archive .desk-tabs { margin-top:1vh }
   .record {
     display: grid;
     width: 100%;

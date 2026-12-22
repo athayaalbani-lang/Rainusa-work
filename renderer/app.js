@@ -86,6 +86,7 @@ try {
   if (raw && Array.isArray(raw.docs)) {
     for (const field of Object.keys(companyDefaults)) if (typeof raw.company?.[field] === 'string') state.company[field] = raw.company[field];
     state.docs = raw.docs.filter(doc => doc && isType(doc.type) && typeof doc.id === 'string').map(doc => normalizeDoc(doc, doc.id));
+    restoreSync(raw.sync);
     // An explicit adjustment may be lower than old test documents.
     mergeCounters(null, state.docs);
     for (const type of ['quote','invoice']) {
@@ -95,14 +96,15 @@ try {
   }
 } catch { storageMessage = 'Penyimpanan lokal tidak dapat dibaca'; }
 
-function save() {
-  try { localStorage.setItem(key, JSON.stringify(state)); storageMessage = ''; }
+function save(queue = true) {
+  try { localStorage.setItem(key, JSON.stringify({...state,sync:syncState})); storageMessage = ''; }
   catch { storageMessage = 'Gagal menyimpan draf. Ekspor cadangan untuk menyimpan data.'; }
+  if (queue && !storageMessage) scheduleSync();
   showSaveState();
 }
 
 function showSaveState() {
-  $('save-state').textContent = storageMessage || (page === 'edit' ? 'Tersimpan di perangkat' : '');
+  $('save-state').textContent = storageMessage || (page === 'edit' ? syncMessage : '');
   $('save-state').classList.toggle('save-error', Boolean(storageMessage));
 }
 
@@ -155,6 +157,7 @@ function openDoc(id) {
 function navigate(target) {
   page = target;
   render();
+  if (target === 'documents') syncNow();
   window.scrollTo(0, 0);
 }
 
@@ -315,10 +318,11 @@ document.addEventListener('click', event => {
   } else if (action === 'delete') {
     const confirm = $('confirm');
     $('confirm-title').textContent = 'Hapus dokumen?';
-    $('confirm-description').textContent = `${state.docs.find(entry => entry.id === value)?.number || 'Dokumen ini'} akan dihapus dari penyimpanan lokal.`;
+    $('confirm-description').textContent = `${state.docs.find(entry => entry.id === value)?.number || 'Dokumen ini'} akan dihapus dari perangkat ini dan semua perangkat yang tersinkron.`;
     confirm.returnValue = '';
     confirm.addEventListener('close', () => {
       if (confirm.returnValue !== 'confirm') return;
+      syncState.deleted[value] = true;
       state.docs = state.docs.filter(entry => entry.id !== value); save(); render(); toast('Dokumen dihapus.');
     }, { once: true });
     confirm.showModal();
@@ -392,3 +396,4 @@ $('import-file').addEventListener('change', async event => {
 
 render();
 startStudio();
+startSync();

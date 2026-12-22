@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol } = require('electron');
 const { readFile, writeFile } = require('node:fs/promises');
 const path = require('node:path');
+const { syncDocuments } = require('./sync.cjs');
 
 const origin = 'rainusa://studio';
 const entry = `${origin}/index.html`;
@@ -16,6 +17,7 @@ const assetTypes = new Map([
   ['/programs.js', 'text/javascript'],
   ...['approval','quotation','billing'].map(name => ['/assets/'+name+'.svg','image/svg+xml']),
   ['/app.js', 'text/javascript'],
+  ['/sync.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
   ['/word.js', 'text/javascript'],
   ['/assets/rainusa-logo.png', 'image/png'],
@@ -79,6 +81,10 @@ else {
   app.whenReady().then(() => {
     protocol.handle('rainusa', serveRenderer);
     ipcMain.handle('rainusa:export-file', exportFile);
+    ipcMain.handle('rainusa:sync', (event, batch) => {
+      if (event.sender !== window?.webContents || event.senderFrame?.url !== entry) throw new Error('Akses ditolak');
+      return syncDocuments(path.join(app.getPath('userData'), 'connection.json'), batch);
+    });
     Menu.setApplicationMenu(null);
     window = new BrowserWindow({
       title: 'Rainusa Studio Dokumen', width: 1330, height: 870,

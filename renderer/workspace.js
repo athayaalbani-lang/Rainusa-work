@@ -46,7 +46,8 @@ function showDocuments(view) {
   }
   view.innerHTML = `<section class="desk archive">
     <div class="desk-left">
-      <h1>Dokumen saya<span>.</span></h1>
+      <h1>Dokumen<span>.</span></h1>
+      <button type="button" id="sync-status" title="Sinkronkan sekarang">${esc(syncMessage)}</button>
       ${empty ? `<p class="lead">Belum ada dokumen. Mulai dari template atau buka contoh surat penawaran.</p>` :
       `<div class="desk-tabs" role="group" aria-label="Status dokumen">
         ${statuses.map(([value, label, count]) => `<button data-status="${value}" aria-pressed="${value === documentStatus}">${label} <small>${count}</small></button>`).join('')}
@@ -65,6 +66,7 @@ function showDocuments(view) {
     </div>
     <div id="document-proof" class="proof"></div>
   </section>`;
+  $('sync-status').onclick = syncNow;
   if (empty) {
     $('document-proof').innerHTML = folderArt();
     return;

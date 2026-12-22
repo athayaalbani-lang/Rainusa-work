@@ -13,6 +13,12 @@ Di **Dokumen**, pilih status, ketik nomor atau penerima, dan pilih jenis surat u
 
 Di **Pengaturan**, perubahan pada **Profil** dan **Penandatangan** langsung terlihat di contoh surat. **Simpan profil** menyimpan kedua bagian sekaligus. Klik **Batalkan perubahan** untuk memulihkan isian terakhir yang tersimpan. Menu **Cadangan** memakai data yang sudah disimpan.
 
+## Sinkronisasi dokumen
+
+Buka **Dokumen** untuk melihat draf dan dokumen siap dari perangkat yang terhubung ke server yang sama. Klik status di bawah judul untuk menyinkronkan sekarang. Aplikasi juga memeriksa perubahan saat dibuka, setelah penyuntingan, dan setiap 15 detik. Perubahan offline tetap ada di perangkat. Bila dua perangkat mengedit satu dokumen secara bersamaan, periksa salinan draf tanpa nomor. Menghapus sebuah dokumen juga menghapusnya di perangkat lain setelah sinkronisasi.
+
+File PDF dan Word, profil, dan pengaturan nomor tetap lokal. Lihat [panduan API dan migrasi](backend/README.md) untuk konfigurasi koneksi.
+
 ## Pengembangan
 
 Siapkan Node.js 22.12 atau lebih baru dan Python. Berkas resmi bersifat internal. Gunakan pasangan PDF referensi Rainusa yang sesuai di luar repositori. Periksa hasil pengosongan setiap bidang sebelum membagikan aplikasi. Jangan unggah PDF, SVG hasil konversi, atau paket aplikasi bertanda tangan ke repositori publik.

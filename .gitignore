@@ -4,3 +4,5 @@ dist/
 renderer/assets/quotation.svg
 renderer/assets/approval.svg
 renderer/assets/billing.svg
+connection.json
+*.sql
