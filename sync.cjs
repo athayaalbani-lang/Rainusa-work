@@ -15,7 +15,7 @@ function listening(port) {
 }
 
 function start(exe,args,cwd) {
-  const child = spawn(exe,args,{cwd,windowsHide:true,stdio:'ignore',detached:true});
+  const child = spawn(exe,args,{cwd,windowsHide:true,stdio:'ignore',shell:false});
   child.on('error',()=>console.warn('Server lokal belum tersedia.'));
   child.unref();
 }
@@ -30,7 +30,12 @@ async function localServer(work) {
     start(path.join(db,'mysql-8.4.10-winx64','bin','mysqld.exe'),['--defaults-file='+path.join(db,'mysql.ini')],db);
   }
   if (!await listening(18765)) {
-    start('C:\\xampp\\php\\php.exe',['artisan','serve','--host=127.0.0.1','--port=18765','--tries=1','--no-reload'],backend);
+    const publicDir = path.join(backend,'public');
+    start('C:\\xampp\\php\\php.exe',['-S','127.0.0.1:18765','-t',publicDir,path.join(publicDir,'index.php')],publicDir);
+  }
+  for (let attempt=0;attempt<30;attempt++) {
+    if (await listening(3317) && await listening(18765)) break;
+    await new Promise(resolve=>setTimeout(resolve,200));
   }
 }
 
