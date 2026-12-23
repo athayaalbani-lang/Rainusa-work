@@ -20,6 +20,7 @@ const assetTypes = new Map([
   ['/app.js', 'text/javascript'],
   ['/sync.js', 'text/javascript'],
   ['/templates.js', 'text/javascript'],
+  ['/crc.wasm', 'application/wasm'],
   ['/word.js', 'text/javascript'],
   ['/assets/rainusa-logo.png', 'image/png'],
   ['/assets/rainusa-symbol.png', 'image/png'],
@@ -34,7 +35,7 @@ const exportsByType = {
   json: 'Cadangan Studio Dokumen',
 };
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'rainusa', privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'rainusa', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 let window;
 let lastFolder;
@@ -46,7 +47,7 @@ async function serveRenderer(request) {
   const body = await readFile(path.join(__dirname, 'renderer', url.pathname.slice(1)));
   return new Response(body, { headers: {
     'Content-Type': type.startsWith('text/') ? `${type}; charset=utf-8` : type,
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'",
+    'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'",
   } });
 }
 

@@ -7,8 +7,31 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
   return value;
 });
 
+// Load the local Rust module only when exporting a Word document.
+let checksumModule;
+async function loadChecksum() {
+  const {instance} = await WebAssembly.instantiateStreaming(fetch('crc.wasm'));
+  const {memory,buffer,update} = instance.exports;
+  const chunk = new Uint8Array(memory.buffer,buffer(),65536);
+  return data=>{
+    let crc = -1;
+    for (let offset=0; offset<data.length; offset+=chunk.length) {
+      const part = data.subarray(offset,offset+chunk.length);
+      chunk.set(part);
+      crc = update(crc,part.length);
+    }
+    return crc ^ -1;
+  };
+}
+
+function checksumJS(data) {
+  let crc = -1;
+  for (const byte of data) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
+  return crc ^ -1;
+}
+
 // OOXML uses a ZIP package. Stored entries avoid any runtime dependencies.
-function wordZip(files) {
+function wordZip(files,checksum=checksumJS) {
   const local = [];
   const central = [];
   let offset = 0;
@@ -16,9 +39,7 @@ function wordZip(files) {
   for (const [path, source] of Object.entries(files)) {
     const name = wordEncoder.encode(path);
     const data = source instanceof Uint8Array ? source : wordEncoder.encode(source);
-    let crc = 0xffffffff;
-    for (const byte of data) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
-    crc ^= 0xffffffff;
+    const crc = checksum(data);
     const header = new Uint8Array(30 + name.length);
     const h = new DataView(header.buffer);
     h.setUint32(0, 0x04034b50, true);
@@ -100,6 +121,7 @@ function buildWord(content) {
 
 // Keep text and tables in Word's document flow. Only stationery and signatures are images.
 async function editableWord(doc,pages) {
+  checksumModule ??= loadChecksum().catch(()=>checksumJS);
   const quote = doc.type === 'quote';
   const ns = 'http://schemas.openxmlformats.org';
   const rel = ns+'/officeDocument/2006/relationships';
@@ -144,9 +166,9 @@ async function editableWord(doc,pages) {
     links.document += link(part,part,part+'.xml');
   }
   for (const part of types) files['word/_rels/'+part+'.xml.rels'] = `<Relationships xmlns="${pkg}">${links[part]}</Relationships>`;
-  function p(value,{size=12,bold=false,italic=false,after=0,before=0,center=false,next=false,page=false,indent=0}={}) {
+  function p(value,{size=12,bold=false,italic=false,after=0,before=0,center=false,next=false,page=false,indent=0,right=0,scale=100,lineHeight=0}={}) {
     const text = String(value).split('\n').map(line=>`<w:t xml:space="preserve">${xml(line)}</w:t>`).join('<w:br/>');
-    return `<w:p><w:pPr>${next?'<w:keepNext/>':''}${page?'<w:pageBreakBefore/>':''}<w:spacing w:before="${before*20}" w:after="${after*20}" w:line="240" w:lineRule="auto"/><w:ind w:left="${indent*20}"/>${center?'<w:jc w:val="center"/>':''}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${bold?'<w:b/>':''}${italic?'<w:i/>':''}<w:sz w:val="${size*2}"/></w:rPr>${text}</w:r></w:p>`;
+    return `<w:p><w:pPr>${next?'<w:keepNext/>':''}${page?'<w:pageBreakBefore/>':''}<w:spacing w:before="${before*20}" w:after="${after*20}" w:line="${lineHeight?lineHeight*20:240}" w:lineRule="${lineHeight?"exact":"auto"}"/><w:ind w:left="${indent*20}" w:right="${right*20}"/>${center?'<w:jc w:val="center"/>':''}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>${bold?'<w:b/>':''}${italic?'<w:i/>':''}<w:w w:val="${scale}"/><w:sz w:val="${size*2}"/></w:rPr>${text}</w:r></w:p>`;
   }
   function table(widths,rows,height=0,grid=true,shade=true,summary=null) {
     const lines = ['top','left','bottom','right','insideH','insideV'].map(side=>`<w:${side} w:val="single" w:sz="4"/>`).join('');
@@ -183,24 +205,30 @@ async function editableWord(doc,pages) {
   const bold = {bold:true};
   let body;
   if (quote) {
+    const heading = approvalHeading(doc.client);
+    measure.font = '12px Calibri';
+    const clientScale = Math.max(1,Math.min(100,Math.floor(44000/measure.measureText(doc.client||'-').width)));
     body = [
       p('Batam, '+day,{before:5,after:3}),p('Quot. No: '+(doc.number||'-'),{after:14}),
-      p('To:   '+(doc.clientContact||'-')),p(doc.client||'-',{indent:23}),
+      p('To:   '+(doc.clientContact||'-')),p(doc.client||'-',{indent:23,scale:clientScale}),
       p('QUOTATION',{center:true,bold:true,size:17,before:8,after:12}),
       p('PT. Rainusa Companies is the IT Solutions, Training and Testing Center in Batam also recognized as Person VUE, Certiport and CompTIA Authorized Training Partner.',{after:6}),
       p('We hereby to offering you program IT Training as the listed below will make you more valuable to your current organization.',{after:18}),
       table([22,136,57,92,72,48,76],[['No','Program Training','Duration','Date & Time','Price','Qty','Total'],...rows],rows.length===1?54:26),
       p('Term and Condition of Training:',{before:7,after:4,bold:true,next:true}),
-      ...defaultTerms.map((_,i)=>p((i+1)+'.  '+(doc['term'+i]||'-'),{after:3})),
+      ...defaultTerms.map((_,i)=>p((i+1)+'.  '+(doc['term'+i]||'-'),{after:termSpacing.gap,lineHeight:termSpacing.line})),
       p(clarification),
       p('PT. RAINUSA INDONESIA',{page:headingOnApproval,before:headingOnApproval?0:22,size:14,bold:true,next:true}),
-      p('Training Centre & Certification',{italic:true,bold:true,next:headingOnApproval,after:headingOnApproval?7:0}),
+      p('Training Centre & Certification',{italic:true,bold:true,next:headingOnApproval,after:headingOnApproval?14:0}),
       p('Name                 :    John Friadi',{page:!headingOnApproval,next:true,after:7}),p('Title                    :    Business Manager',{after:7,next:true}),
       p('Date                   :    '+day,{next:true}),'<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="5" w:space="2"/></w:pBdr></w:pPr><w:r><w:rPr><w:position w:val="60"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">Sign Stempel/cap  :  </w:t></w:r>'+signature+'</w:p>',
-      p('Agree & Approved for and behalf of '+(doc.client||'-'),{center:true,bold:true,after:10}),
+      ...heading.lines.map((line,i)=>p(line,{
+        center:true,bold:true,indent:7,right:19,scale:i===0?100:Math.max(1,heading.scale),
+        lineHeight:14,after:heading.lines.length===1?14:0,next:true
+      })),
       ...['Name                 :    '+doc.approver,'Title                    :    '+doc.job,'Date                   :    '+(doc.approved?formatDate(doc.approved):''),'Sign                    :','Stempel/cap     :'].map(line=>p(line,{after:7})),
       p('List Participant / Trainee',{bold:true,center:true,next:true}),
-      table([31,199,127,125],[['No','Participant / Trainee Name','Designation','Department'],...Array.from({length:participantCount(doc)},(_,i)=>[String(i+1),...participantKeys.map(k=>doc[k+i]||'')])],22,true,false),
+      table([31,199,127,125],[['No','Participant / Trainee Name','Designation','Department'],...Array.from({length:participantCount(doc)},(_,i)=>[String(i+1),...participantKeys.map(k=>doc[k+i]||'')])],22.45,true,false),
       p('If it has been signed, please scan the training participant list / send it back to us via email'),
       p('john@rainusa.com or (WA) 0812-7040-689',bold)
     ].join('');
@@ -217,11 +245,11 @@ async function editableWord(doc,pages) {
       p('All payment shall be made by crossed cheque or TT in favour of PT. Rainusa Indonesia.',{italic:true,before:14}),
       p('Bank Mandiri Acct No. 109-00-1350189-5 (IDR).',{bold:true,italic:true}),
       p('NPWP: 03.169.745.1-215.000',{bold:true,italic:true}),
-      p('PT. RAINUSA INDONESIA',{before:26,next:true}),p('IT Solutions, Training & Certification',{italic:true,next:true,after:8}),
-      stamp,p('John Friadi',{before:7,bold:true})
+      p('PT. RAINUSA INDONESIA',{before:29,next:true}),p('IT Solutions, Training & Certification',{italic:true,next:true,after:8}),
+      stamp,p('John Friadi',{before:16,bold:true})
     ].join('');
   }
   const margins = quote ? 'w:left="1320" w:right="800" w:bottom="2640" w:footer="1380"' : 'w:left="1560" w:right="720" w:bottom="1900" w:footer="670"';
   files['word/document.xml'] = `<w:document ${namespaces}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="header"/><w:footerReference w:type="default" r:id="footer"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="2100" w:header="620" ${margins} w:gutter="0"/></w:sectPr></w:body></w:document>`;
-  return wordZip(files);
+  return wordZip(files,await checksumModule);
 }

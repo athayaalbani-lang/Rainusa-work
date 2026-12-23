@@ -217,6 +217,20 @@ function letterEditor(doc) {
 }
 
 const measure = document.createElement('canvas').getContext('2d');
+// Center on the signature rule (73–553 pt), independent of the text length.
+const approvalCenter = 313;
+const termSpacing = { line:14.5, gap:3 };
+function approvalHeading(company) {
+  const label = 'Agree & Approved for and behalf of';
+  const name = company.trim() || '-';
+  measure.font = 'bold 12px Calibri';
+  const width = value => measure.measureText(value).width;
+  const title = label+' '+name;
+  const lines = width(title)<=470 ? [title] : [label,name];
+  const scale = Math.max(1,Math.min(100,Math.floor(47000 / Math.max(...lines.map(width)))));
+  return {lines,scale};
+}
+
 function letterPages(doc) {
   const quote = doc.type === 'quote';
   const pages = [];
@@ -347,18 +361,18 @@ function letterPages(doc) {
     if (y+55>limit) nextPage();
     else y += 20;
     text(67,y,480,'Term and Condition of Training:',11,'b');
-    y += 21;
+    y += 19;
     defaultTerms.forEach((_,i)=>{
       const lines = wrappedLines(doc['term'+i] || '-',476);
-      if (y+15*(lines.length-1)>limit && lines.length<=35 && i>0) nextPage();
+      if (y+termSpacing.line*(lines.length-1)>limit && lines.length<=35 && i>0) nextPage();
       lines.forEach((line,j)=>{
         if (y>limit) nextPage();
         if (!j) text(68,y,14,(i+1)+'.');
         if (line) text(82,y,476,line);
         zone('term'+i,67,y-12,493);
-        y += 15;
+        y += termSpacing.line;
       });
-      y += 4;
+      y += termSpacing.gap;
     });
     const closing = wrappedLines(clarification,495);
     if (y+15*(closing.length-1)>limit) nextPage();
@@ -369,14 +383,17 @@ function letterPages(doc) {
     // Move both heading lines to the approval form at four rows or on overflow.
     const headingOnApproval = doc.items.length >= 4 || y + 32 > limit;
     if (headingOnApproval) sheet('quotation');
-    y = headingOnApproval ? 119 : Math.min(y + 30,limit - 17);
+    y = headingOnApproval ? 119 : Math.min(y + 23,limit - 17);
     layer += `<text x="67" y="${y}" font-family="Arial" font-size="14" font-weight="bold">PT. RAINUSA INDONESIA</text>`;
     text(67,y+17,134,'Training Centre & Certification',12,'bi');
     if (headingOnApproval) layer += '<g transform="translate(0 46)">';
     else sheet('quotation');
     pageCount = pages.length+1+Math.ceil((participantCount(doc)-baseParticipants)/peoplePerExtraPage);
     text(158.5,155.1,230,day);
-    text(193.1,231.7,354,'Agree & Approved for and behalf of '+(doc.client||'-'),12,'b');
+    const heading = approvalHeading(doc.client);
+    const top = heading.lines.length===1 ? 231.7 : 227.5;
+    heading.lines.forEach((line,i)=>text(approvalCenter,top+i*13,470,line,12,'b','middle'));
+    zone('client',78,top-11,470,heading.lines.length*13);
     if(doc.approver) text(158.5,260.6,350,doc.approver);
     if(doc.job) text(158.5,282.4,350,doc.job);
     if(doc.approved) text(158.5,304.1,350,doc.approved && formatDate(doc.approved));

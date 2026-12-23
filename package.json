@@ -1,12 +1,13 @@
 {
   "name": "rainusa-studio-dokumen",
   "productName": "Rainusa Studio Dokumen",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "Aplikasi dokumen lokal PT Rainusa",
   "author": "Rainusa Studio Dokumen",
   "private": true,
   "main": "main.cjs",
   "scripts": {
+    "build:rust": "rustc --crate-type cdylib --target wasm32-unknown-unknown -C opt-level=3 -C panic=abort -C link-arg=-zstack-size=16384 -C strip=symbols rust/crc.rs -o renderer/crc.wasm",
     "start": "electron .",
     "build:win": "electron-builder --win dir --x64"
   },
